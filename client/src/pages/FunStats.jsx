@@ -1,11 +1,14 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useUnits } from '../context/UnitsContext';
 import { formatCompactDurationMs } from '../utils/formatters';
 import { reverseGeocode } from '../api/geocode';
-import { Line, Bar } from 'react-chartjs-2';
+import { Bar } from 'react-chartjs-2';
 import { Chart as ChartJS, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler, Legend, BarElement } from 'chart.js';
 import zoomPlugin from 'chartjs-plugin-zoom';
 import USStateMap from '../components/USStateMap';
+import TemperatureChart, { TemperatureLegend } from '../components/TemperatureChart';
+import { useTemperatureSeries } from '../hooks/useTemperatureSeries';
 import './FunStats.css';
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler, Legend, BarElement, zoomPlugin);
@@ -160,87 +163,6 @@ function getAccentRgba(alpha = 1) {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function createTempChartOptions(timeline, expanded = false) {
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    layout: {
-      padding: {
-        top: expanded ? 16 : 12,
-        right: expanded ? 16 : 12,
-        bottom: expanded ? 8 : 4,
-        left: expanded ? 8 : 4,
-      },
-    },
-    interaction: {
-      mode: 'index',
-      intersect: false,
-    },
-    plugins: {
-      legend: {
-        labels: {
-          padding: expanded ? 20 : 14,
-          color: 'rgba(255,255,255,0.6)',
-          font: { size: expanded ? 12 : 11 },
-        },
-      },
-      tooltip: {
-        callbacks: {
-          title: (items) => {
-            const idx = items[0]?.dataIndex;
-            if (idx != null && timeline[idx]) {
-              return timeline[idx].name;
-            }
-            return items[0]?.label;
-          },
-        },
-      },
-      zoom: {
-        pan: {
-          enabled: true,
-          mode: 'x',
-          threshold: 2,
-        },
-        zoom: {
-          wheel: { enabled: true, speed: 0.1 },
-          pinch: { enabled: true },
-          drag: {
-            enabled: true,
-            backgroundColor: getAccentRgba(0.15),
-            borderColor: getAccentRgba(0.5),
-            borderWidth: 1,
-            modifierKey: 'shift',
-          },
-          mode: 'x',
-        },
-      },
-    },
-    scales: {
-      x: {
-        ticks: {
-          maxTicksLimit: expanded ? 14 : 8,
-          color: 'rgba(255,255,255,0.5)',
-          font: { size: expanded ? 12 : 11 },
-          maxRotation: 0,
-          padding: expanded ? 8 : 6,
-        },
-        grid: { display: false },
-      },
-      y: {
-        ticks: {
-          color: 'rgba(255,255,255,0.5)',
-          font: { size: expanded ? 12 : 11 },
-          callback: (value) => `${value}\u00B0`,
-          padding: expanded ? 10 : 8,
-          maxTicksLimit: expanded ? 10 : 7,
-        },
-        grid: { color: 'rgba(255,255,255,0.06)' },
-        grace: '10%',
-      },
-    },
-  };
 }
 
 const STATE_NAMES = {
@@ -463,44 +385,7 @@ export default function FunStats() {
   const ct = (f) => convertTemperature(f);
   const tempTimeline = useMemo(() => data?.weather?.tempTimeline ?? [], [data]);
 
-  // Temperature timeline chart data
-  const tempChartData = useMemo(() => {
-    if (!tempTimeline.length) return null;
-    return {
-      labels: tempTimeline.map(t => {
-        const d = new Date(t.date + 'T00:00:00');
-        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      }),
-      datasets: [
-        {
-          label: `Temperature (${temperatureUnit})`,
-          data: tempTimeline.map(t => Number(convertTemperature(t.temp)?.toFixed(1))),
-          borderColor: getAccentRgba(0.9),
-          backgroundColor: getAccentRgba(0.1),
-          fill: true,
-          tension: 0.3,
-          pointRadius: tempTimeline.length > 60 ? 0 : 2,
-          pointHoverRadius: 4,
-          borderWidth: 1.5,
-        },
-        ...(tempTimeline.some(t => t.feelsLike != null) ? [{
-          label: `Feels Like (${temperatureUnit})`,
-          data: tempTimeline.map(t => t.feelsLike != null ? Number(convertTemperature(t.feelsLike)?.toFixed(1)) : null),
-          borderColor: 'rgba(100, 180, 255, 0.7)',
-          backgroundColor: 'transparent',
-          fill: false,
-          tension: 0.3,
-          pointRadius: 0,
-          pointHoverRadius: 4,
-          borderWidth: 1,
-          borderDash: [4, 3],
-        }] : []),
-      ],
-    };
-  }, [tempTimeline, temperatureUnit, convertTemperature]);
-
-  const tempChartOptions = useMemo(() => createTempChartOptions(tempTimeline), [tempTimeline]);
-  const expandedTempChartOptions = useMemo(() => createTempChartOptions(tempTimeline, true), [tempTimeline]);
+  const tempSeries = useTemperatureSeries(tempTimeline);
 
   // Comfort zone: max bucket for bar scaling
   const tempBucketMax = data?.weather?.tempBuckets?.length > 0
@@ -764,7 +649,7 @@ export default function FunStats() {
             </section>
           )}
 
-          {tempChartData && tempTimeline.length > 2 && (
+          {tempSeries && tempTimeline.length > 2 && (
             <section className="funstats-panel">
               <div className="funstats-panel-heading">
                 <h2 className="funstats-panel-title">Temperature Over Time</h2>
@@ -784,9 +669,14 @@ export default function FunStats() {
                 onKeyDown={handleTempChartKeyDown}
                 aria-label="Open a larger view of the temperature graph"
               >
-                <Line data={tempChartData} options={tempChartOptions} />
+                <TemperatureChart series={tempSeries} />
               </div>
-              <div className="funstats-temp-chart-hint">Tap or click the graph for a larger view.</div>
+              <TemperatureLegend series={tempSeries} />
+              <div className="funstats-temp-chart-hint">
+                {tempSeries.hiddenCount === 1 && `One earlier journey (${formatMonth(tempSeries.hiddenUntil)}) is in the larger view. `}
+                {tempSeries.hiddenCount > 1 && `${tempSeries.hiddenCount} earlier journeys (up to ${formatMonth(tempSeries.hiddenUntil)}) are in the larger view. `}
+                Tap or click the graph for a larger view.
+              </div>
             </section>
           )}
 
@@ -1336,7 +1226,8 @@ export default function FunStats() {
             </section>
           )}
 
-          {isTempChartExpanded && tempChartData && (
+          {/* Portaled so it covers the app header instead of sitting under it. */}
+          {isTempChartExpanded && tempSeries && createPortal(
             <div
               className={`funstats-chart-modal-backdrop${tempChartClosing ? ' funstats-chart-modal-backdrop--closing' : ''}`}
               role="presentation"
@@ -1355,7 +1246,8 @@ export default function FunStats() {
                       Temperature Over Time
                     </h2>
                     <p className="funstats-chart-modal-subtitle">
-                      Scroll to zoom. Drag to pan. Shift+drag to select a range.
+                      Scroll or pinch to zoom, drag to pan, Shift+drag to pick a range.
+                      {tempSeries.hiddenCount > 0 && ' Pan left for earlier journeys.'}
                     </p>
                   </div>
                   <div className="funstats-chart-modal-actions">
@@ -1377,10 +1269,12 @@ export default function FunStats() {
                   </div>
                 </div>
                 <div className="funstats-chart-modal-body">
-                  <Line ref={expandedTempChartRef} data={tempChartData} options={expandedTempChartOptions} />
+                  <TemperatureChart series={tempSeries} expanded chartRef={expandedTempChartRef} />
                 </div>
+                <TemperatureLegend series={tempSeries} />
               </div>
-            </div>
+            </div>,
+            document.body,
           )}
 
         </div>

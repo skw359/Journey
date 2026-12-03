@@ -68,9 +68,9 @@
 
 .funstats-chart-expand-button,
 .funstats-chart-modal-close {
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--border-color);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   color: var(--text-primary);
   padding: 8px 14px;
   font-size: 0.8rem;
@@ -676,6 +676,40 @@
   border-radius: 12px;
 }
 
+.funstats-temp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 12px 0 6px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.funstats-temp-legend-item,
+.funstats-temp-legend-band {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.funstats-temp-legend-bands {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.funstats-temp-legend-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent-primary);
+}
+
+.funstats-temp-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 @keyframes funstats-modal-fade-in {
   from { opacity: 0; backdrop-filter: blur(0); }
   to   { opacity: 1; backdrop-filter: blur(14px); }
@@ -689,12 +723,13 @@
 .funstats-chart-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  /* Above the app header (10000). */
+  z-index: 10002;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(7, 10, 18, 0.82);
+  background: color-mix(in srgb, var(--bg-primary) 78%, transparent);
   backdrop-filter: blur(14px);
   animation: funstats-modal-fade-in 0.25s ease both;
 }
@@ -704,13 +739,14 @@
 }
 
 .funstats-chart-modal {
-  width: min(1400px, 96%);
-  max-height: 100%;
+  box-sizing: border-box;
+  width: min(1400px, 100%);
+  height: min(860px, 100%);
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-color);
   border-radius: 18px;
   background: var(--bg-secondary);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
@@ -737,7 +773,12 @@
 
 .funstats-chart-modal-body {
   position: relative;
-  min-height: clamp(360px, 70vh, 760px);
+  flex: 1;
+  min-height: 0;
+}
+
+.funstats-chart-modal .funstats-temp-legend {
+  margin: 0;
 }
 
 .funstats-weather-summary {
@@ -877,9 +918,6 @@
     padding: 16px;
   }
 
-  .funstats-chart-modal-body {
-    min-height: min(62vh, 460px);
-  }
 
   .funstats-temp-histogram {
     height: 70px;
