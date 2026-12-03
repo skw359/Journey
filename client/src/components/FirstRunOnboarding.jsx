@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Smartphone, Link2, CloudUpload, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import AppleLogo from './AppleLogo';
 import './FirstRunOnboarding.css';
 
 const steps = [
@@ -11,7 +12,7 @@ const steps = [
   },
   {
     title: 'Record On iPhone',
-    description: 'Open Journey on your iPhone or  Watch and start recording your trip.',
+    description: <>Open Journey on your iPhone or <AppleLogo />Watch and start recording your trip.</>,
     icon: Smartphone,
   },
   {
