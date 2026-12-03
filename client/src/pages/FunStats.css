@@ -361,35 +361,177 @@
   margin-top: 8px;
 }
 
-.funstats-barchart-scroll {
-  overflow-x: auto;
-  padding-bottom: 4px;
+.funstats-dist {
+  --dist-plot-h: 160px;
+  --dist-plot-top: 18px;
 }
 
-.funstats-barchart {
+.funstats-dist-readout {
   display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 120px;
-  margin-top: 12px;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 1.6rem;
 }
 
-.funstats-bar-col {
+.funstats-dist-readout-month {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.funstats-dist-readout-value {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.funstats-dist-readout-value .unit {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.funstats-dist-body {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.funstats-dist-yaxis {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: var(--dist-plot-h);
+  margin-top: var(--dist-plot-top);
+}
+
+.funstats-dist-yaxis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 0.62rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.funstats-dist-scroll {
   flex: 1;
   min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bg-tertiary) transparent;
 }
 
-.funstats-bar {
-  width: 100%;
-  min-height: 2px;
+.funstats-dist-grid {
+  display: grid;
+  grid-template-rows: var(--dist-plot-h) auto auto;
+  column-gap: 4px;
+  padding-top: var(--dist-plot-top);
+}
+
+.funstats-dist-gridlines {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: relative;
+  pointer-events: none;
+}
+
+.funstats-dist-gridlines span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--bg-tertiary);
+}
+
+.funstats-dist-gridlines span:first-child {
+  border-top-color: var(--text-muted);
+}
+
+.funstats-dist-col {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   border-radius: 4px 4px 0 0;
-  background: linear-gradient(180deg, var(--accent-primary) 0%, color-mix(in srgb, var(--accent-primary) 55%, transparent) 100%);
+}
+
+.funstats-dist-col.is-active {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.funstats-dist-col.is-year-start::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: calc(-1 * var(--dist-plot-top));
+  bottom: 0;
+  border-left: 1px dashed var(--text-muted);
+  opacity: 0.6;
+}
+
+.funstats-dist-bar {
+  position: relative;
+  width: 100%;
+  max-width: 28px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent-primary);
+  opacity: 0.85;
+}
+
+.funstats-dist-col.is-active .funstats-dist-bar {
+  opacity: 1;
+}
+
+/* The current month is still filling up. */
+.funstats-dist-col.is-partial .funstats-dist-bar {
+  background: repeating-linear-gradient(135deg, var(--accent-primary) 0 3px, color-mix(in srgb, var(--accent-primary) 45%, transparent) 3px 6px);
+}
+
+.funstats-dist-peak {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 3px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.funstats-dist-month {
+  grid-row: 2;
+  padding-top: 6px;
+  font-size: 0.64rem;
+  color: var(--text-secondary);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.funstats-dist-month.is-active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.funstats-dist-year {
+  grid-row: 3;
+  margin: 6px 1px 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* Keeps the year in view while its months are scrolled past. */
+.funstats-dist-year-label {
+  position: sticky;
+  left: 2px;
 }
 
 .funstats-bar-label,
@@ -706,8 +848,8 @@
     grid-template-columns: 1fr;
   }
 
-  .funstats-barchart {
-    height: 84px;
+  .funstats-dist {
+    --dist-plot-h: 120px;
   }
 
   .funstats-bingo-grid {
