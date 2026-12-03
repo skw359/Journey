@@ -28,10 +28,116 @@ function formatMonth(monthStr) {
   return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
-function formatShortMonth(monthStr) {
-  const [y, m] = monthStr.split('-');
-  const date = new Date(Number(y), Number(m) - 1);
-  return date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
+function formatMonthName(monthStr) {
+  const date = new Date(Number(monthStr.slice(0, 4)), Number(monthStr.slice(5, 7)) - 1);
+  return date.toLocaleDateString(undefined, { month: 'short' });
+}
+
+// Round the axis top up to 1, 2, 2.5 or 5 × 10^n so ticks land on readable values.
+function niceAxis(max, tickCount = 4) {
+  if (!(max > 0)) return { top: 1, step: 1 };
+  const rough = max / tickCount;
+  const pow = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * pow).find(s => s >= rough);
+  return { top: Math.ceil(max / step) * step, step };
+}
+
+function formatAxisValue(v) {
+  if (v >= 1000) return `${Number((v / 1000).toFixed(1))}k`;
+  return String(Number(v.toFixed(1)));
+}
+
+function DistanceChart({ months, convert, unit }) {
+  const scrollRef = useRef(null);
+  const [activeIdx, setActiveIdx] = useState(null);
+
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const values = months.map(m => convert(m.distanceMiles) ?? 0);
+  const peak = Math.max(0, ...values);
+  const peakIdx = peak > 0 ? values.indexOf(peak) : -1;
+  const { top, step } = niceAxis(peak);
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(v);
+
+  const years = [];
+  months.forEach((m, i) => {
+    const y = m.month.slice(0, 4);
+    if (years.at(-1)?.year === y) years.at(-1).span++;
+    else years.push({ year: y, start: i, span: 1 });
+  });
+
+  // Newest months are the interesting ones; start scrolled to the end.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [months.length]);
+
+  const shownIdx = activeIdx ?? months.length - 1;
+  const shown = months[shownIdx];
+  const shownPartial = shown?.month === currentMonth;
+  const fmt = (v) => Math.round(v).toLocaleString();
+
+  return (
+    <div className="funstats-dist">
+      <div className="funstats-dist-readout" aria-live="polite">
+        <span className="funstats-dist-readout-month">{shown && formatMonth(shown.month)}{shownPartial ? ' (so far)' : ''}</span>
+        <span className="funstats-dist-readout-value">{fmt(values[shownIdx] ?? 0)} <span className="unit">{unit}</span></span>
+      </div>
+      <div className="funstats-dist-body">
+        <div className="funstats-dist-yaxis" aria-hidden="true">
+          {ticks.map(t => (
+            <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>{formatAxisValue(t)}</span>
+          ))}
+        </div>
+        <div className="funstats-dist-scroll" ref={scrollRef} onPointerLeave={() => setActiveIdx(null)}>
+          <div className="funstats-dist-grid" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(32px, 1fr))` }}>
+            <div className="funstats-dist-gridlines" aria-hidden="true">
+              {ticks.map(t => <span key={t} style={{ bottom: `${(t / top) * 100}%` }} />)}
+            </div>
+            {months.map((m, i) => {
+              const isYearStart = i > 0 && m.month.endsWith('-01');
+              const cls = ['funstats-dist-col'];
+              if (isYearStart) cls.push('is-year-start');
+              if (i === activeIdx) cls.push('is-active');
+              if (m.month === currentMonth) cls.push('is-partial');
+              return (
+                <div
+                  key={m.month}
+                  className={cls.join(' ')}
+                  style={{ gridColumn: i + 1 }}
+                  onPointerEnter={() => setActiveIdx(i)}
+                  onClick={() => setActiveIdx(i)}
+                  aria-label={`${formatMonth(m.month)}: ${fmt(values[i])} ${unit}`}
+                  role="img"
+                >
+                  {values[i] > 0 && (
+                    <div className="funstats-dist-bar" style={{ height: `${(values[i] / top) * 100}%` }}>
+                      {i === peakIdx && <span className="funstats-dist-peak">{fmt(peak)}</span>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {months.map((m, i) => (
+              <span
+                key={m.month}
+                className={`funstats-dist-month${i === activeIdx ? ' is-active' : ''}`}
+                style={{ gridColumn: i + 1 }}
+              >
+                {formatMonthName(m.month)}
+              </span>
+            ))}
+            {years.map(y => (
+              <span key={y.year} className="funstats-dist-year" style={{ gridColumn: `${y.start + 1} / span ${y.span}` }}>
+                <span className="funstats-dist-year-label">{y.year}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function formatDate(dateStr) {
@@ -479,14 +585,6 @@ export default function FunStats() {
     return null;
   };
 
-  // Monthly chart max for bar scaling
-  const chartMax = data.monthlyChart?.length > 0
-    ? Math.max(...data.monthlyChart.map(m => m.distanceMiles))
-    : 1;
-  const monthlyChartWidth = data?.monthlyChart?.length
-    ? `max(100%, ${data.monthlyChart.length * 32}px)`
-    : '100%';
-
   // Activity heatmap: build 52-week grid from today
   const heatmapWeeks = [];
   if (data.activityHeatmap) {
@@ -662,16 +760,7 @@ export default function FunStats() {
                   <span className="funstats-challenge-pct">{data.monthlyChallenge.percent}%{data.monthlyChallenge.beatLastMonth ? ' — Done!' : ''}</span>
                 </div>
               )}
-              <div className="funstats-barchart-scroll">
-                <div className="funstats-barchart" style={{ width: monthlyChartWidth }}>
-                  {data.monthlyChart.map((m) => (
-                    <div key={m.month} className="funstats-bar-col" title={`${formatShortMonth(m.month)}: ${cd(m.distanceMiles)?.toFixed(0)} ${distanceUnit}`}>
-                      <div className="funstats-bar" style={{ height: `${Math.max(2, (m.distanceMiles / chartMax) * 100)}%` }} />
-                      <span className="funstats-bar-label">{formatShortMonth(m.month)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <DistanceChart months={data.monthlyChart} convert={cd} unit={distanceUnit} />
             </section>
           )}
 
