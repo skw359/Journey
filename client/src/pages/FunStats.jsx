@@ -277,6 +277,86 @@ function GeoBackfillStatus({ kind, backfill }) {
   );
 }
 
+// Journeys per temperature range, in the viewer's unit.
+function ComfortChart({ timeline, unit }) {
+  const [activeIdx, setActiveIdx] = useState(null);
+
+  const metric = unit === '°C';
+  const step = metric ? 5 : 10;
+  const temps = timeline.map(t => (metric ? ((t.temp - 32) * 5) / 9 : t.temp));
+  const lo = Math.floor(Math.min(...temps) / step) * step;
+  const hi = Math.floor(Math.max(...temps) / step) * step;
+  const buckets = [];
+  for (let b = lo; b <= hi; b += step) buckets.push({ start: b, count: 0 });
+  for (const t of temps) buckets[Math.floor((t - lo) / step)].count++;
+
+  const total = temps.length;
+  const counts = buckets.map(b => b.count);
+  const peak = Math.max(...counts);
+  const peakIdx = counts.indexOf(peak);
+  const { top, step: tickStep } = niceAxis(peak);
+  const ticks = [];
+  for (let v = 0; v <= top + tickStep / 2; v += tickStep) ticks.push(v);
+
+  const n = buckets.length;
+  const shownIdx = activeIdx ?? peakIdx;
+  const shown = buckets[shownIdx];
+  const range = (b) => `${b.start}° to ${b.start + step}${unit}`;
+  const pct = (c) => (c > 0 && c / total < 0.005 ? '<1%' : `${Math.round((c / total) * 100)}%`);
+
+  return (
+    <div className="funstats-dist funstats-dist--hist">
+      <div className="funstats-dist-readout" aria-live="polite">
+        <span className="funstats-dist-readout-month">{activeIdx == null ? 'Most journeys' : 'Journeys'} at {range(shown)}</span>
+        <span className="funstats-dist-readout-value">
+          {shown.count.toLocaleString()} <span className="unit">{pct(shown.count)} of all</span>
+        </span>
+      </div>
+      <div className="funstats-dist-body">
+        <div className="funstats-dist-yaxis" aria-hidden="true">
+          {ticks.map(t => (
+            <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>{formatAxisValue(t)}</span>
+          ))}
+        </div>
+        <div className="funstats-dist-scroll" onPointerLeave={() => setActiveIdx(null)}>
+          <div className="funstats-dist-grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+            <div className="funstats-dist-gridlines" aria-hidden="true">
+              {ticks.map(t => <span key={t} style={{ bottom: `${(t / top) * 100}%` }} />)}
+            </div>
+            {buckets.map((b, i) => (
+              <div
+                key={b.start}
+                className={`funstats-dist-col${i === activeIdx ? ' is-active' : ''}`}
+                style={{ gridColumn: i + 1 }}
+                onPointerEnter={() => setActiveIdx(i)}
+                onClick={() => setActiveIdx(i)}
+                role="img"
+                aria-label={`${range(b)}: ${b.count} journeys`}
+              >
+                {b.count > 0 && (
+                  <div className="funstats-dist-bar" style={{ height: `${(b.count / top) * 100}%` }} />
+                )}
+              </div>
+            ))}
+            {/* Labels sit on the edges between bars, where each range starts. */}
+            <div className="funstats-comfort-edges" aria-hidden="true">
+              {[...buckets.map(b => b.start), lo + n * step].map((edge, i) => (
+                <span
+                  key={edge}
+                  className={i % 2 ? 'is-minor' : undefined}
+                  style={{ left: `calc(${(i / n) * 100}% + ${(i / n - 0.5) * 4}px)` }}
+                >
+                  {edge}&deg;
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function FunStats() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -385,11 +465,6 @@ export default function FunStats() {
   const tempTimeline = useMemo(() => data?.weather?.tempTimeline ?? [], [data]);
 
   const tempSeries = useTemperatureSeries(tempTimeline);
-
-  // Comfort zone: max bucket for bar scaling
-  const tempBucketMax = data?.weather?.tempBuckets?.length > 0
-    ? Math.max(...data.weather.tempBuckets.map(b => b.count))
-    : 1;
 
   if (loading) {
     return (
@@ -754,18 +829,10 @@ export default function FunStats() {
             </section>
           )}
 
-          {data.weather?.tempBuckets?.length > 0 && (
+          {tempTimeline.length > 0 && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Comfort Zone</h2>
-              <div className="funstats-temp-histogram">
-                {data.weather.tempBuckets.map(b => (
-                  <div key={b.rangeStart} className="funstats-temp-bucket" title={`${ct(b.rangeStart)?.toFixed(0)}°–${ct(b.rangeStart + 10)?.toFixed(0)}°: ${b.count} journeys`}>
-                    <div className="funstats-temp-bucket-bar" style={{ height: `${Math.max(4, (b.count / tempBucketMax) * 100)}%` }} />
-                    <span className="funstats-temp-bucket-label">{ct(b.rangeStart)?.toFixed(0)}°</span>
-                  </div>
-                ))}
-              </div>
-              <div className="funstats-temp-histogram-sub">Temperature ranges you travel in most</div>
+              <ComfortChart timeline={tempTimeline} unit={temperatureUnit} />
             </section>
           )}
 
