@@ -1,5 +1,3 @@
-// Journey summary used in the journeys list.
-
 import Foundation
 
 struct JourneySummary: Codable, Identifiable, Hashable {

@@ -1,5 +1,3 @@
-// Settings screen.
-
 import SwiftUI
 
 struct SettingsScreen: View {

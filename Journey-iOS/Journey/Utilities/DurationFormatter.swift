@@ -1,5 +1,3 @@
-// Formats durations for display.
-
 import Foundation
 
 enum DurationFormatter {

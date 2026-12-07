@@ -87,8 +87,8 @@ private struct RouteMap: View, Equatable {
         .accessibilityLabel(showsWholeRoute ? "Follow my position" : "Show whole route")
     }
 
-    /// Moves the camera only once the position has drifted well off center, and jumps rather
-    /// than glides. Each camera move redraws the whole map, which is what costs battery.
+    /// Moves the camera only once the position has drifted well off center. Each camera move
+    /// redraws the whole map, which is what costs battery.
     private func follow() {
         guard !showsWholeRoute, let position = route?.last else { return }
         if let center, center.distance(to: position) < Self.recenterDistance { return }

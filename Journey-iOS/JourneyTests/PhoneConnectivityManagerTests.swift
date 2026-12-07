@@ -2,8 +2,8 @@ import WatchConnectivity
 import XCTest
 @testable import Journey
 
-/// Trips arriving from the watch. The simulator never delivers transferred files,
-/// so these call the delegate directly with a file built by hand.
+/// Trips arriving from the watch. Paired simulators never call `didReceive file`, so these call
+/// the delegate directly with a file built by hand.
 @MainActor
 final class PhoneConnectivityManagerTests: XCTestCase {
     private var savedPairing: ServerPairing?
@@ -51,7 +51,7 @@ final class PhoneConnectivityManagerTests: XCTestCase {
         let file = try receivedFile()
         manager.session(.default, didReceive: file)
 
-        // The system deletes its copy as soon as the delegate returns.
+        // The system removes its copy once the delegate returns, so the manager must move the file out first.
         XCTAssertFalse(exists(file.fileURL))
         XCTAssertTrue(exists(savedTrip))
 

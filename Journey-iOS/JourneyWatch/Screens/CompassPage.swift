@@ -1,4 +1,4 @@
-// Compass page with calibration and waypoint bearing.
+// Compass page with heading, cardinal alignment and calibration.
 
 import SwiftUI
 import WatchKit

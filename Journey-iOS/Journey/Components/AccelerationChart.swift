@@ -1,5 +1,3 @@
-// Chart of acceleration over a journey.
-
 import SwiftUI
 
 struct AccelerationChart: View, Equatable {

@@ -11,9 +11,8 @@ struct StartJourneyIntent: AppIntent, LiveActivityIntent {
         categoryName: "Recording"
     )
 
-    /// Runs without opening the app when it can. Opening it is needed only when the app has
-    /// While Using location access, because iOS doesn't let a background app start location
-    /// updates under that permission.
+    /// Runs without opening the app when location is Always. With While Using, or permission not
+    /// yet asked, iOS won't start location updates from the background, so the app opens first.
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
     @Dependency private var locationService: LocationService

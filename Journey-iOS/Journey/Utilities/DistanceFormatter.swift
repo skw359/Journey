@@ -1,5 +1,3 @@
-// Formats distances for display.
-
 import Foundation
 
 enum DistanceFormatter {

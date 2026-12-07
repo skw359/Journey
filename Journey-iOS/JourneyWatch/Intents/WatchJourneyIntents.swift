@@ -1,5 +1,5 @@
 // Siri and Shortcuts actions that start and end a journey on the watch, the same way the Record
-// and End buttons do. Said to the watch they record on the watch; the iPhone app has its own.
+// and End buttons do. The iPhone app has its own copies.
 
 import AppIntents
 import CoreLocation

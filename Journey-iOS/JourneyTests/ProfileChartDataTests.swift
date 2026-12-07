@@ -36,7 +36,7 @@ final class ProfileChartDataTests: XCTestCase {
         XCTAssertEqual(samples[1].y, 60 * 1.609344, accuracy: 1e-9)
     }
 
-    /// The same formula the charts have always used: speed change over time, at the later point.
+    /// Speed change over elapsed time, assigned to the later point.
     func testAccelerationIsSpeedChangeOverTime() {
         let samples = ProfileSeries.acceleration(
             distancesMi: [0, 1, 2],

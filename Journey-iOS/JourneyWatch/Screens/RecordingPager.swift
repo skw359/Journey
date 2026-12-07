@@ -38,8 +38,8 @@ struct RecordingPager: View {
     }
 }
 
-/// Reads the current page in a view of its own. Reading it in RecordingPager's body rebuilds
-/// the whole TabView on every swipe, and SwiftUI keeps each old copy in memory.
+/// Reads the current page in a view of its own. Reading it in RecordingPager's body would
+/// rebuild the whole TabView on every swipe.
 private struct HeadingSwitch: View {
     let recorder: JourneyRecorder
     @Binding var page: RecordingPage

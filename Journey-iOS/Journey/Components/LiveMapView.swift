@@ -1,4 +1,4 @@
-// Live map shown while recording.
+// Route map for the home screen (follows the user while recording, shows the route otherwise) and the full-screen map.
 
 import SwiftUI
 import MapKit

@@ -1,5 +1,3 @@
-// Chart of speed over a journey.
-
 import SwiftUI
 
 struct SpeedChart: View, Equatable {

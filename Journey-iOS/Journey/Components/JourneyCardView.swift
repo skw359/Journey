@@ -1,5 +1,3 @@
-// Journey card for the journeys list.
-
 import SwiftUI
 
 struct JourneyCardView: View {

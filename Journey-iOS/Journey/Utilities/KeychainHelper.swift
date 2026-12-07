@@ -4,9 +4,8 @@ import Foundation
 import Security
 
 enum KeychainHelper {
-    // Readable once the phone has been unlocked after starting up, so a watch trip that
-    // arrives while the phone is locked can still be uploaded. The default class
-    // (WhenUnlocked) made those uploads fail with "Not paired with server".
+    // AfterFirstUnlock rather than the default WhenUnlocked: a watch trip that arrives while the
+    // phone is locked still needs the stored token to upload.
     private static let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 
     static func save(key: String, data: Data) -> Bool {
