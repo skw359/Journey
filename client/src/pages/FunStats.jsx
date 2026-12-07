@@ -263,7 +263,6 @@ function GeoBackfillStatus({ kind, backfill }) {
       {running && (
         <>
           {detail && <div className="funstats-backfill-detail">{detail}</div>}
-          <div className="funstats-backfill-note">Runs on the server, so it keeps going if you close this page.</div>
           {!job.stopping && (
             <button className="funstats-reindex-btn" onClick={stop}>Stop</button>
           )}

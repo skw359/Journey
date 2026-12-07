@@ -952,13 +952,6 @@
   white-space: nowrap;
 }
 
-.funstats-backfill-note {
-  margin-top: 4px;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  opacity: 0.75;
-}
-
 .funstats-backfill-spinner {
   width: 16px;
   height: 16px;

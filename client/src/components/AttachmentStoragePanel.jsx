@@ -52,7 +52,6 @@ function MoveStatus({ status, onPause, onResume }) {
           <span className="settings-storage-bar-fill" style={{ width: `${pct}%` }} />
         </div>
         <span className="settings-item-detail settings-attach-current">{detail}</span>
-        <span className="settings-item-detail">Runs on the server, so it keeps going if you close this page.</span>
         {canManage && (
           <div className="settings-btn-row">
             <button className="settings-btn settings-btn-secondary" onClick={onPause}>Pause</button>
