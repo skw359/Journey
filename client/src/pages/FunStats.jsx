@@ -544,7 +544,7 @@ export default function FunStats() {
     return null;
   };
 
-  // Next 3 locked achievements for progress bars
+  // Up to 4 locked achievements in progress, closest to done first.
   const nextAchievements = (data.achievementProgress || [])
     .filter(a => !a.unlocked && a.current > 0)
     .sort((a, b) => (b.current / b.target) - (a.current / a.target))
@@ -625,7 +625,6 @@ export default function FunStats() {
             </div>
           </section>
 
-          {/* How Far Is That? */}
           <section className="funstats-panel">
             <h2 className="funstats-panel-title">How Far Is That?</h2>
             <div className="funstats-stat-grid">
@@ -831,7 +830,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Exploration */}
           <section className="funstats-panel">
             <h2 className="funstats-panel-title">Exploration</h2>
             <div className="funstats-stat-grid">
@@ -872,7 +870,6 @@ export default function FunStats() {
             </div>
           </section>
 
-          {/* Extreme Points */}
           {data.extremePoints && (data.extremePoints.north || data.extremePoints.south) && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Extreme Points</h2>
@@ -892,7 +889,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Speed Distribution Chart */}
           {data.speedPercentiles && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Speed Distribution</h2>
@@ -946,7 +942,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Habits & Patterns */}
           <section className="funstats-panel">
             <h2 className="funstats-panel-title">Habits & Patterns</h2>
             <div className="funstats-stat-grid">
@@ -1083,7 +1078,6 @@ export default function FunStats() {
             </div>
           </section>
 
-          {/* Travel Modes */}
           {data.modeCounts && TRAVEL_MODES.some(m => data.modeCounts[m] > 0) && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Travel Modes</h2>
@@ -1099,7 +1093,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Elevation */}
           {data.elevation && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Elevation</h2>
@@ -1129,7 +1122,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Superlatives */}
           {data.superlatives?.length > 0 && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Journey Superlatives</h2>
@@ -1145,7 +1137,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Achievement Progress */}
           {nextAchievements.length > 0 && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Next Up</h2>
@@ -1168,7 +1159,6 @@ export default function FunStats() {
             </section>
           )}
 
-          {/* Records */}
           <section className="funstats-panel">
             <h2 className="funstats-panel-title">Records</h2>
             <div className="funstats-stat-grid">
@@ -1225,7 +1215,6 @@ export default function FunStats() {
           </section>
 
 
-          {/* Most Visited Locations */}
           {data.clusters?.length > 0 && (
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Most Visited Locations</h2>
