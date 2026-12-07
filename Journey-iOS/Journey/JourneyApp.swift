@@ -1,19 +1,29 @@
 // App entry point.
 
+import AppIntents
 import SwiftUI
 
 @main
 struct JourneyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var pairingManager = PairingManager()
-    @State private var locationService = LocationService()
+    @State private var locationService: LocationService
     @State private var uploadManager: UploadManager
+    @State private var journeyFinisher: JourneyFinisher
     private let connectivityManager: PhoneConnectivityManager
 
     init() {
         KeychainHelper.upgradeAccessibility(key: AppConstants.keychainTokenKey)
+        let locationService = LocationService()
+        _locationService = State(initialValue: locationService)
         let uploadManager = UploadManager()
         _uploadManager = State(initialValue: uploadManager)
+        let journeyFinisher = JourneyFinisher(locationService: locationService, uploadManager: uploadManager)
+        _journeyFinisher = State(initialValue: journeyFinisher)
+        // Siri can launch the app straight into the Start and Stop Journey intents, so they must
+        // find these same instances.
+        AppDependencyManager.shared.add(dependency: locationService)
+        AppDependencyManager.shared.add(dependency: journeyFinisher)
         connectivityManager = PhoneConnectivityManager(uploadManager: uploadManager)
 
         if let navFont = UIFont(name: "Montserrat-Regular", size: 17),
@@ -30,6 +40,7 @@ struct JourneyApp: App {
                 .environment(pairingManager)
                 .environment(locationService)
                 .environment(uploadManager)
+                .environment(journeyFinisher)
                 .onAppear {
                     VideoUploadQueue.shared.removeOrphans()
                     // Nothing is recording yet at launch, so any CSV left is an interrupted trip.

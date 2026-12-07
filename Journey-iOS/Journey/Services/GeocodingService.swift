@@ -17,6 +17,15 @@ final class GeocodingService {
 
     private init() {}
 
+    /// The road, city and state as one line, for the Record screen and a finished trip.
+    var placeLabel: String {
+        let cityState = [currentCity, currentState].filter { !$0.isEmpty }.joined(separator: ", ")
+        if !currentRoad.isEmpty {
+            return cityState.isEmpty ? currentRoad : "\(currentRoad), \(cityState)"
+        }
+        return cityState
+    }
+
     func updateLocation(_ location: CLLocation, speedMph: Double) {
         updateCity(location)
         if speedMph > 15 {

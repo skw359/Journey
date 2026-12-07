@@ -27,7 +27,7 @@ struct FinishedJourney: Identifiable {
 
 struct HomeScreen: View {
     @Environment(LocationService.self) private var locationService
-    @Environment(UploadManager.self) private var uploadManager
+    @Environment(JourneyFinisher.self) private var journeyFinisher
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -40,7 +40,6 @@ struct HomeScreen: View {
     @State private var showFullscreenMap = false
     @State private var stopConfirmationStartedAt: Date?
     @State private var geocodingService = GeocodingService.shared
-    @State private var finishedJourney: FinishedJourney?
     @State private var panelHeight: CGFloat = 0
 
     @AppStorage(AppConstants.confirmBeforeStoppingKey) private var confirmBeforeStopping = true
@@ -65,33 +64,11 @@ struct HomeScreen: View {
         return finishedJourney == nil ? .idle : .finished
     }
 
-    private var roadLabel: String {
-        let road = geocodingService.currentRoad
-        let city = geocodingService.currentCity
-        let state = geocodingService.currentState
-        let cityState = [city, state].filter { !$0.isEmpty }.joined(separator: ", ")
-        if !road.isEmpty {
-            return cityState.isEmpty ? road : "\(road), \(cityState)"
-        }
-        return cityState
-    }
+    private var finishedJourney: FinishedJourney? { journeyFinisher.finishedJourney }
 
-    private var liveMetrics: RecordingCaption.Metrics {
-        RecordingCaption.Metrics(
-            totalSeconds: locationService.totalSeconds,
-            distanceMiles: locationService.distanceMiles,
-            currentSpeedMph: locationService.currentSpeedMph,
-            averageSpeedMph: locationService.averageSpeedMph,
-            topSpeedMph: locationService.topSpeedMph,
-            pointCount: locationService.pointCount,
-            elevationMeters: currentElevationMeters
-        )
-    }
+    private var roadLabel: String { geocodingService.placeLabel }
 
-    private var currentElevationMeters: Double? {
-        guard let location = locationService.latestLocation, location.verticalAccuracy >= 0 else { return nil }
-        return location.altitude
-    }
+    private var liveMetrics: RecordingCaption.Metrics { RecordingCaption.Metrics(live: locationService) }
 
     private var displayedRoute: [CLLocationCoordinate2D] {
         finishedJourney?.coordinates ?? locationService.routeCoordinates
@@ -150,7 +127,12 @@ struct HomeScreen: View {
             geocodingService.updateLocation(location, speedMph: locationService.currentSpeedMph)
         }
         .onChange(of: locationService.isRecording) { _, isRecording in
-            if isRecording { finishedJourney = nil }
+            if isRecording {
+                journeyFinisher.dismiss()
+            } else {
+                // Siri can stop a trip while the Stop button is asking for its second tap.
+                stopConfirmationStartedAt = nil
+            }
             liveMapCameraMode = finishedJourney == nil ? .followUser : .overview
         }
         .fullScreenCover(isPresented: $showFullscreenMap) {
@@ -427,35 +409,13 @@ struct HomeScreen: View {
 
     private func stopRecording() {
         stopConfirmationStartedAt = nil
-
-        let finished = FinishedJourney(
-            startedAt: Date().addingTimeInterval(-locationService.duration),
-            place: roadLabel,
-            coordinates: locationService.routeCoordinates,
-            metrics: liveMetrics
-        )
-
-        if let zipURL = locationService.stopRecording() {
-            finishedJourney = finished
+        if journeyFinisher.stop() != nil {
             liveMapCameraMode = .overview
-            uploadManager.enqueue(fileURL: zipURL, source: "iphone")
-            Task {
-                if let item = uploadManager.queue.first {
-                    let saved = await uploadManager.upload(item: item)
-                    showUploadResult(of: item, saved: saved, for: finished.id)
-                }
-            }
         }
     }
 
-    private func showUploadResult(of item: UploadQueueItem, saved: Bool, for journeyID: UUID) {
-        guard finishedJourney?.id == journeyID else { return }
-        let didFail = uploadManager.queue.contains { $0.id == item.id }
-        finishedJourney?.uploadState = saved ? .saved : (didFail ? .failed : .notSaved)
-    }
-
     private func dismissFinishedJourney() {
-        finishedJourney = nil
+        journeyFinisher.dismiss()
         liveMapCameraMode = .followUser
     }
 }
