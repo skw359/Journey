@@ -21,6 +21,21 @@ struct JourneyShortcuts: AppShortcutsProvider {
             shortTitle: "Start Journey",
             systemImageName: "record.circle.fill"
         )
+        AppShortcut(
+            intent: StopJourneyIntent(),
+            phrases: [
+                "Stop \(.applicationName)",
+                "Stop my \(.applicationName)",
+                "Stop the \(.applicationName)",
+                "Stop the journey in \(.applicationName)",
+                "End my \(.applicationName)",
+                "End the \(.applicationName)",
+                "Stop recording in \(.applicationName)",
+                "Finish my \(.applicationName)"
+            ],
+            shortTitle: "Stop Journey",
+            systemImageName: "stop.circle.fill"
+        )
     }
 
     static let shortcutTileColor: ShortcutTileColor = .lime
