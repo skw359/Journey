@@ -1,5 +1,3 @@
-// Fullscreen map of a journey.
-
 import SwiftUI
 import MapKit
 

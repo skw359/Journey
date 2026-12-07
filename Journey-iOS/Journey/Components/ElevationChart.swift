@@ -1,5 +1,3 @@
-// Chart of elevation over a journey.
-
 import SwiftUI
 
 struct ElevationChart: View, Equatable {

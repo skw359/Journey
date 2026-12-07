@@ -63,8 +63,8 @@ final class UploadManager {
         }
     }
 
-    /// No signal, a server that's down or a token the phone can't read yet are passing; a
-    /// file the server refuses as malformed or too large will be refused again.
+    /// Network loss, a server outage or a token the phone can't read yet are worth retrying. A 400,
+    /// 413, 415 or 422 means the server rejected the file itself, so it would refuse it again.
     private static func isWorthRetrying(_ error: Error) -> Bool {
         if case APIError.httpError(let status) = error, [400, 413, 415, 422].contains(status) {
             return false
@@ -164,8 +164,7 @@ final class UploadManager {
     private func loadQueue() {
         guard let data = try? Data(contentsOf: queueFileURL),
               let items = try? JSONDecoder().decode([UploadQueueItem].self, from: data) else { return }
-        // An item whose file is gone can never upload. (This used to drop any failure whose
-        // message contained "201", which could delete a recording that was never uploaded.)
+        // An item whose file is gone can never upload.
         let present = items.filter { FileManager.default.fileExists(atPath: $0.fileURL.path) }
 
         queue = present.map { item in

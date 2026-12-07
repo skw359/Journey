@@ -1,4 +1,4 @@
-// Root tab view of the app.
+// Root view: the welcome screen until the app is paired, then the tab bar.
 
 import SwiftUI
 

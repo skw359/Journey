@@ -1,5 +1,3 @@
-// Route card with a map preview.
-
 import SwiftUI
 import MapKit
 

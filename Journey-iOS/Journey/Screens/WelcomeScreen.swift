@@ -1,4 +1,4 @@
-// First-launch welcome and pairing screen.
+// Welcome and pairing screen, shown whenever the app is not paired.
 
 import SwiftUI
 import UIKit

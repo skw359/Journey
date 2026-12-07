@@ -1,5 +1,3 @@
-// Queued upload and its status.
-
 import Foundation
 
 enum UploadStatus: Codable, Equatable {

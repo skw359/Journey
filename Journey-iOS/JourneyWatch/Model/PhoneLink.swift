@@ -63,7 +63,8 @@ extension PhoneLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
         Task { @MainActor [weak self] in
             self?.send(["ping": "1"])
-            // At launch nothing is recording yet, so any CSV left is an interrupted trip.
+            // RouteLog.leftovers() skips the active trip's CSV, so this is safe even if activation
+            // finishes mid-trip. Any other CSV is an interrupted trip.
             self?.sendLeftovers()
         }
     }

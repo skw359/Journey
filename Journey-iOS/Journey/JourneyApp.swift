@@ -1,5 +1,3 @@
-// App entry point.
-
 import AppIntents
 import SwiftUI
 
@@ -43,7 +41,7 @@ struct JourneyApp: App {
                 .environment(journeyFinisher)
                 .onAppear {
                     VideoUploadQueue.shared.removeOrphans()
-                    // Nothing is recording yet at launch, so any CSV left is an interrupted trip.
+                    // Nothing is recording at launch, so leftover CSVs are interrupted trips; header-only ones are discarded.
                     uploadManager.recoverLeftoverRecordings(active: locationService.activeRecordingFile)
                     uploadManager.startRetryingWhenOnline()
                     Task {

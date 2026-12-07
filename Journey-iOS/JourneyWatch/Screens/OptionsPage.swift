@@ -1,4 +1,4 @@
-// Options page with water lock, waypoint and end buttons.
+// Options page with water lock, waypoint, pause and end buttons.
 
 import SwiftUI
 import WatchKit

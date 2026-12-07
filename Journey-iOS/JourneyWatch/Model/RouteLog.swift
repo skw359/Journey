@@ -4,11 +4,11 @@ import CoreLocation
 import ZIPFoundation
 
 final class RouteLog {
-    /// Trips left on the watch at launch: an interrupted trip's CSV (zipped here) and zips
-    /// whose transfer to the phone never finished. Only call before a trip starts.
     /// The CSV of the trip being recorded, so leftovers() never takes it.
     private(set) static var activeFile: URL?
 
+    /// Trips left on the watch from earlier launches: an interrupted trip's CSV (zipped here) and
+    /// zips whose transfer to the phone never finished. Skips the active trip's CSV.
     static func leftovers() -> [URL] {
         let files = FileManager.default
         guard let entries = try? files.contentsOfDirectory(at: URL.documentsDirectory, includingPropertiesForKeys: nil) else {

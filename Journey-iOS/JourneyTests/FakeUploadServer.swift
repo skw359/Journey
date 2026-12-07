@@ -2,9 +2,12 @@ import Foundation
 import Darwin
 @testable import Journey
 
-/// The rules of `server/routes/mediaUploads.js`, in memory, with ways to make things go wrong.
-/// Stores a running SHA-free copy of what it receives only when asked, so tests of huge files
-/// don't themselves use up the memory they're measuring.
+/// In-memory stand-in for the upload routes in `server/routes/mediaUploads.js`: start, resume by
+/// key and size, offset checks and completion, with injected faults. It does not model the
+/// server's size limits, disk-space check or concurrency guard.
+///
+/// Keeps the bytes it receives only when `keepBytes` is true, so tests of huge files don't use
+/// the memory they measure.
 final class FakeUploadServer: ChunkedUploadTransport, @unchecked Sendable {
     enum Fault {
         /// The connection drops after the server has stored this many bytes of the piece.
@@ -47,7 +50,7 @@ final class FakeUploadServer: ChunkedUploadTransport, @unchecked Sendable {
         lock.withLock { uploads = [:] }
     }
 
-    /// Stores all but the end of an upload that's been started, as if it arrived earlier.
+    /// Makes an upload look as if `received` bytes of it already arrived in an earlier attempt, under `key`.
     func seed(id: String, size: Int64, received: Int64, key: String) {
         lock.withLock { uploads[id] = (size, key, received, false) }
     }

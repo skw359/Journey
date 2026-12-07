@@ -1,5 +1,3 @@
-// Map view that draws a journey's route.
-
 import SwiftUI
 import MapKit
 

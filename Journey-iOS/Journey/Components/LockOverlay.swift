@@ -1,4 +1,4 @@
-// Slide-to-unlock overlay that locks the recording screen.
+// Slide-to-unlock cover shown over the whole app while isLocked; the Record screen's lock button sets it.
 
 import SwiftUI
 

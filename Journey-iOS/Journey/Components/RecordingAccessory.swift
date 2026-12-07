@@ -1,4 +1,4 @@
-// Mini recording bar shown on the tab bar while recording.
+// Mini recording bar in the tab view's bottom accessory, shown while recording on any tab other than Record.
 
 import SwiftUI
 

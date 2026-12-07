@@ -1,4 +1,4 @@
-// Caption and status pill shown over the live map while recording.
+// Status pill, place and metrics readout over the home map, for the idle, recording and finished phases.
 
 import SwiftUI
 
