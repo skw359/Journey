@@ -544,30 +544,6 @@ export default function FunStats() {
     return null;
   };
 
-  // Activity heatmap: build 52-week grid from today
-  const heatmapWeeks = [];
-  if (data.activityHeatmap) {
-    const today = new Date();
-    for (let w = 51; w >= 0; w--) {
-      const week = [];
-      for (let d = 0; d < 7; d++) {
-        const date = new Date(today);
-        date.setDate(date.getDate() - (w * 7 + (6 - d)));
-        const key = date.toISOString().slice(0, 10);
-        week.push({ date: key, count: data.activityHeatmap[key] || 0 });
-      }
-      heatmapWeeks.push(week);
-    }
-  }
-
-  const heatColor = (count) => {
-    if (count === 0) return 'var(--bg-tertiary)';
-    if (count === 1) return 'rgba(2, 216, 127, 0.3)';
-    if (count === 2) return 'rgba(2, 216, 127, 0.5)';
-    if (count <= 4) return 'rgba(2, 216, 127, 0.7)';
-    return 'rgba(2, 216, 127, 0.9)';
-  };
-
   // Next 3 locked achievements for progress bars
   const nextAchievements = (data.achievementProgress || [])
     .filter(a => !a.unlocked && a.current > 0)
@@ -851,28 +827,6 @@ export default function FunStats() {
                     </div>
                   );
                 })}
-              </div>
-            </section>
-          )}
-
-          {heatmapWeeks.length > 0 && (
-            <section className="funstats-panel">
-              <h2 className="funstats-panel-title">Activity</h2>
-              <div className="funstats-heatmap-scroll">
-                <div className="funstats-heatmap">
-                  {heatmapWeeks.map((week, wi) => (
-                    <div key={wi} className="funstats-heatmap-col">
-                      {week.map((day) => (
-                        <div
-                          key={day.date}
-                          className="funstats-heatmap-cell"
-                          style={{ background: heatColor(day.count) }}
-                          title={`${day.date}: ${day.count} journeys`}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
               </div>
             </section>
           )}

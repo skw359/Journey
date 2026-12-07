@@ -593,30 +593,6 @@
   background: rgba(2, 216, 127, 0.16);
 }
 
-.funstats-heatmap-scroll {
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.funstats-heatmap {
-  display: flex;
-  gap: 4px;
-  min-width: max-content;
-}
-
-.funstats-heatmap-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.funstats-heatmap-cell {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: var(--bg-tertiary);
-}
-
 .funstats-cluster-list {
   list-style: none;
   margin: 0;
@@ -905,11 +881,6 @@
 
   .funstats-bingo-label {
     font-size: 0.56rem;
-  }
-
-  .funstats-heatmap-cell {
-    width: 10px;
-    height: 10px;
   }
 
   .funstats-temp-chart-wrap {
