@@ -26,9 +26,8 @@ import './Dashboard.css';
 
 const PREVIEW_MAX_POINTS = 100;
 const DETAIL_ZOOM_THRESHOLD = 8;
-// The journey list draws this many cards, and this many more each time it's
-// scrolled to the end. Drawing every journey at once made each click on one
-// re-render thousands of cards.
+// Journey cards drawn per page; the next page is added as the list end scrolls
+// into view. Drawing all at once made each click re-render thousands of cards.
 const LIST_PAGE_SIZE = 20;
 
 // Upload toast suffix for whatever the server is still converting.
@@ -565,7 +564,6 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
       toast.error('Select at least 2 journeys to combine');
       return;
     }
-    // Default name: earliest journey's name
     const selected = allRoutes
       .filter(r => selectedForCombine.has(r.id))
       .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
@@ -589,7 +587,6 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
       toast.dismiss(tid);
       toast.success('Journeys combined successfully');
 
-      // Refresh journey list and select the combined journey
       const routes = await fetchRoutes();
       setAllRoutes(routes);
       routeCacheRef.current.clear();
@@ -617,7 +614,6 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
       toast.success('Combine undone — journeys restored');
       setLastCombinedId(null);
 
-      // Refresh journey list
       const routes = await fetchRoutes();
       setAllRoutes(routes);
       routeCacheRef.current.clear();

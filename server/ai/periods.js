@@ -96,10 +96,7 @@ class PeriodError extends Error {
     }
 }
 
-/* ------------------------------------------------------------------ *
- * Civil date helpers. A "civil" value is the string 'YYYY-MM-DD' with
- * no instant and no zone attached.
- * ------------------------------------------------------------------ */
+// A "civil" value is the string 'YYYY-MM-DD' with no instant and no zone attached.
 
 function civilToParts(civil) {
     if (typeof civil !== 'string' || !ISO_DATE.test(civil)) {
@@ -184,10 +181,6 @@ function humanDate(civil) {
     const { y, m, d } = civilToParts(civil);
     return `${DAY_NAMES[dayOfWeek(civil)]}, ${MONTH_NAMES[m - 1]} ${d}, ${y}`;
 }
-
-/* ------------------------------------------------------------------ *
- * Resolution
- * ------------------------------------------------------------------ */
 
 /**
  * Resolve one period token into an inclusive civil date range.

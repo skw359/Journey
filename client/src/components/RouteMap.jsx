@@ -488,10 +488,9 @@ export default function RouteMap({
       }
     });
 
-    // Click-to-identify. The route's own markers and hover segments already
-    // own their clicks, so only a click on bare map asks the geocoder what
-    // building is there. Bound to 'singleclick', not 'click', so a
-    // double-click-to-zoom does not also fire a lookup.
+    // Click-to-identify on bare map only; route markers and hover segments own
+    // their clicks. 'singleclick', not 'click', so double-click zoom does not
+    // also fire a geocoder lookup.
     const onSingleClick = (evt) => {
       if (measureActiveRef.current) return;
       let hitOwnFeature = false;

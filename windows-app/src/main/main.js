@@ -55,7 +55,7 @@ function main() {
             secure: true,          // treated as a secure context (clipboard, etc.)
             supportFetchAPI: true, // fetch('/api/...') works
             corsEnabled: true,
-            stream: true,          // streamed responses (Marco SSE, large payloads)
+            stream: true,          // streamed responses (SSE, large payloads)
             codeCache: true,
         },
     }]);
@@ -167,7 +167,7 @@ function createMainWindow() {
             nodeIntegration: false,
             sandbox: false,
             spellcheck: true,
-            backgroundThrottling: false, // keep animations/Marco typing alive when hidden
+            backgroundThrottling: false, // keep animations and typing alive when hidden
         },
     });
 
@@ -176,8 +176,7 @@ function createMainWindow() {
     mainWindow.once('ready-to-show', () => mainWindow.show());
     mainWindow.on('close', saveWindowState);
 
-    // Diagnostic self-check: JOURNEY_SMOKE=<pngPath> renders the window headlessly, waits
-    // for the SPA to paint, writes a screenshot and exits. Used by the build's launch test.
+    // Diagnostic: JOURNEY_SMOKE=<pngPath> writes a screenshot after the SPA paints, then exits.
     if (process.env.JOURNEY_SMOKE) {
         mainWindow.webContents.once('did-finish-load', () => {
             setTimeout(async () => {
@@ -239,8 +238,6 @@ function saveWindowState() {
     const b = maximized ? (mainWindow._restoreBounds || mainWindow.getBounds()) : mainWindow.getBounds();
     config.save({ windowState: { x: b.x, y: b.y, width: b.width, height: b.height, maximized } });
 }
-
-/* -------------------------------- IPC bridge -------------------------------- */
 
 function registerIpc() {
     ipcMain.handle('journey:get-info', () => ({

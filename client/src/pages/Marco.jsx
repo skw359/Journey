@@ -45,12 +45,10 @@ function MetaLine({ meta, stopped }) {
 }
 
 /**
- * One Marco reply, rendered as formatted prose. The markup is painted
- * imperatively (innerHTML from our own escaping renderer) so the caret can
- * live INSIDE the last rendered block and ride along with the typed text —
- * the same element that plays the thinking spinner until the reply starts.
- * Re-running the effect replaces the nodes, which is also what restarts the
- * spin animation each time Marco.jsx bumps spinCycle.
+ * One Marco reply as formatted prose. Markup is painted imperatively so the
+ * caret can live inside the last block and ride along with the typed text; it
+ * is also the thinking spinner until the reply starts. Re-running the effect
+ * replaces the nodes, which restarts the spin each time spinCycle bumps.
  */
 function MarcoProse({ text, streaming, settled, spinCycle, error, onSpinnerTurn }) {
   const hostRef = useRef(null);
@@ -110,11 +108,10 @@ export default function Marco() {
   const abortRef = useRef(null);
   const stickRef = useRef(true); // reader is anchored to the bottom
 
-  // Streaming machinery: tokens land in pendingRef and a rAF loop drains them
-  // into the last message a few characters per frame, so the reply types
-  // itself smoothly even when Ollama sends chunky fragments. Typing only
-  // begins once the thinking bar has finished a revolution and rests upright
-  // (see settle/requestDrain), so the bar becomes the caret with no jump.
+  // Tokens buffer in pendingRef and a rAF loop drains a few characters per
+  // frame, so replies type smoothly even when Ollama sends chunky fragments.
+  // Typing starts only once the thinking bar settles upright (see settle), so
+  // the bar becomes the caret with no jump.
   const pendingRef = useRef('');
   const doneRef = useRef(null);
   const rafRef = useRef(null);
@@ -190,12 +187,9 @@ export default function Marco() {
     rafRef.current = requestAnimationFrame(step);
   };
 
-  // The handoff. The spinner runs one revolution per cycle and rests upright
-  // (fill-mode holds 360°). At each cycle's end, handleSpinnerTurn either
-  // launches the next revolution (nothing to show yet) or settles: the same
-  // bar stops spinning, becomes the insertion caret, and typing begins.
-  // Because the bar is already motionless and upright when we settle, the
-  // swap can never catch it mid-rotation.
+  // The handoff: each spinner revolution ends in handleSpinnerTurn, which either
+  // launches another (nothing to show yet) or settles. Settling happens while
+  // the bar is motionless and upright, so it never catches mid-rotation.
   const settle = () => {
     if (settledRef.current) return;
     settledRef.current = true;
@@ -234,12 +228,9 @@ export default function Marco() {
     }
   };
 
-  // The conversation memory. The transcript on screen IS the memory: each
-  // ask carries the recent completed exchanges so the server can resolve
-  // follow-ups ("what about the week before?"). Pairs whose reply errored are
-  // skipped — an unanswered question would read as still waiting for an
-  // answer; stopped replies keep whatever text arrived. The server enforces
-  // its own caps, this slice just keeps the payload honest.
+  // The on-screen transcript is the memory: each ask carries recent completed
+  // exchanges so follow-ups resolve. Errored pairs are skipped (an unanswered
+  // question would read as still waiting); stopped replies keep what arrived.
   const HISTORY_TURNS = 10; // messages, i.e. 5 exchanges
 
   const buildHistory = () => {
@@ -433,11 +424,9 @@ export default function Marco() {
                 {renderLine(lineKey, firstNameOf(user))}
               </h2>
               {composer}
-              {/* Suggestions are scaffolding for an empty composer; once there's
-                  something in it they're noise. They fade out but keep their
-                  space, so the composer never moves under the cursor mid-thought.
-                  inert takes them out of the tab order and the accessibility tree
-                  the moment they go invisible. */}
+              {/* Suggestions fade out but keep their space, so the composer never
+                  moves under the cursor. inert removes them from the tab order and
+                  the accessibility tree once hidden. */}
               <div className={`marco-chips${typing ? ' is-hidden' : ''}`} inert={typing}>
                 {SUGGESTIONS.map((s) => (
                   <button key={s} className="marco-chip" type="button" onClick={() => send(s)} disabled={busy}>

@@ -153,11 +153,9 @@ function mapRoute(row, coordinates) {
     };
 }
 
-// Every point of every journey (maxPoints=0, "Preload journey data") can be hundreds of
-// megabytes of JSON. Built in one piece, it held all of it in memory at once and blocked the
-// server while it was serialized. It is written a few journeys at a time instead: the same
-// bytes, with only one batch in memory, no database connection held between batches, and a
-// client that stops reading cut off.
+// Every point of every journey (maxPoints=0) can be hundreds of MB of JSON. Built in one piece
+// it blocked the server and held everything in memory, so it is written a few journeys at a
+// time: same bytes, one batch in memory, and a client that stops reading gets cut off.
 const FULL_MAP_BATCH = 8;
 
 async function streamFullMap(req, res, userId, routes, totals) {

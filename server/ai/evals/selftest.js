@@ -46,7 +46,7 @@ function checkThrows(label, fn, code) {
 const NY = 'America/New_York';
 const LA = 'America/Los_Angeles';
 
-/* ---------------- 1. calendar anchor ---------------- */
+// 1. Calendar anchor
 
 const now = new Date('2026-08-26T14:00:00Z'); // 10:00 EDT, a Wednesday
 // A midweek anchor is deliberate: on a Monday, last_week and trailing_7_days
@@ -55,7 +55,7 @@ const now = new Date('2026-08-26T14:00:00Z'); // 10:00 EDT, a Wednesday
 check('todayInZone(NY) at the pinned clock', todayInZone(NY, now), '2026-08-26');
 check('2026-08-26 is a Wednesday (dow 3)', dayOfWeek('2026-08-26'), 3);
 
-/* ---------------- 2. period ranges ---------------- */
+// 2. Period ranges
 
 const R = (token, extra = {}) => {
     const r = resolvePeriod(token, { timeZone: NY, now, ...extra });
@@ -128,7 +128,7 @@ check(
     true,
 );
 
-/* ---------------- 3. timezone correctness ---------------- */
+// 3. Timezone correctness
 
 // 04:00Z on the 24th is still the evening of the 23rd in Los Angeles.
 check(
@@ -161,7 +161,7 @@ const spanDays = (Date.parse(`${acrossDst.end}T00:00:00Z`) - Date.parse(`${acros
     / 86400000 + 1;
 check('trailing_7_days spans 7 civil days across the DST change', spanDays, 7);
 
-/* ---------------- 4. month-end and leap-year edges ---------------- */
+// 4. Month-end and leap-year edges
 
 check(
     'last_month from March 2026 gives a 28-day February',
@@ -184,7 +184,7 @@ check(
     ['2025-12-22', '2025-12-28'],
 );
 
-/* ---------------- 5. custom period validation ---------------- */
+// 5. Custom period validation
 
 check(
     'custom passes through a valid range',
@@ -198,7 +198,7 @@ checkThrows('custom with Feb 31', () => R('custom', { startDate: '2026-02-31', e
 checkThrows('an unknown period token', () => R('sometime_recently'), 'unknown_period');
 checkThrows('an unknown timezone', () => resolvePeriod('today', { timeZone: 'Mars/Olympus', now }), 'bad_timezone');
 
-/* ---------------- 6. every token resolves ---------------- */
+// 6. Every token resolves
 
 for (const token of PERIOD_TOKENS) {
     if (token === 'custom') continue;
@@ -209,7 +209,7 @@ for (const token of PERIOD_TOKENS) {
     check(`token ${token} resolves to a sane range`, ok, true);
 }
 
-/* ---------------- 7. the prompt actually contains the table ---------------- */
+// 7. The prompt contains the period table
 
 const prompt = buildSystemPrompt({ timeZone: NY, now, units: 'imperial' });
 check('prompt names today in full', prompt.includes('Wednesday, August 26, 2026'), true);
@@ -221,7 +221,7 @@ for (const token of PERIOD_TOKENS) {
     check(`prompt lists token ${token}`, prompt.includes(token), true);
 }
 
-/* ---------------- 8. eval file is consistent with the schemas ---------------- */
+// 8. Eval file is consistent with the schemas
 
 const suite = JSON.parse(fs.readFileSync(path.join(__dirname, 'ask-evals.json'), 'utf8'));
 check('eval clock matches this self-test clock', suite.meta.clock.now, '2026-08-26T14:00:00Z');
@@ -300,7 +300,7 @@ for (const testCase of suite.cases) {
 const july = suite.cases.find((t) => t.id === 'explicit-month-custom');
 check('July case matches the pinned clock year', [july.expect.args.start_date, july.expect.args.end_date], ['2026-07-01', '2026-07-31']);
 
-/* ---------------- 9. schema hygiene ---------------- */
+// 9. Schema hygiene
 
 for (const [name, tool] of TOOL_BY_NAME) {
     const p = tool.function.parameters;
@@ -355,8 +355,6 @@ check('nested object never overwrites explicit top-level dates',
         exclude_start_date: '2026-02-01', exclude_end_date: '2026-02-28',
     }).args.exclude_start_date,
     '2026-02-01');
-
-/* ---------------- report ---------------- */
 
 const total = passed + failures.length;
 if (failures.length) {

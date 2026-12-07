@@ -131,9 +131,9 @@ test('upload pipeline', { skip: h.skipReason() }, async (t) => {
     await t.test('rows with a blank or absurd timestamp are skipped', async () => {
         const rows = h.lineRows({ count: 300, lat: 45 });
         const first = rows[0].ts;
-        rows[120] = { ...rows[120], ts: '' };      // Number('') is 0, which used to mean 1 Jan 1970
+        rows[120] = { ...rows[120], ts: '' };      // Number('') is 0, which would read as 1 Jan 1970
         rows[121] = { ...rows[121], ts: '0' };
-        rows[122] = { ...rows[122], ts: '9e18' };  // past what a Date can hold; used to answer 500
+        rows[122] = { ...rows[122], ts: '9e18' };  // past what a Date can hold
         const res = await h.uploadJourney(owner, h.journeyZip(rows));
         assert.equal(res.status, 201, res.text);
         assert.equal(res.data.coordinates.length, 297);

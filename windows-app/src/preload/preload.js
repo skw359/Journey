@@ -1,10 +1,8 @@
 'use strict';
 
 /**
- * Preload for the main SPA window. The web client is unmodified and does not depend on
- * anything here; this only (a) exposes a small, optional native bridge under
- * window.journeyDesktop for diagnostics, and (b) hardens a couple of desktop-shell edge
- * cases the web app never had to think about.
+ * Preload for the main SPA window. The web client does not depend on this; it only
+ * exposes an optional native bridge (window.journeyDesktop) and hardens desktop-only edge cases.
  */
 
 const { contextBridge, ipcRenderer } = require('electron');
@@ -35,9 +33,7 @@ contextBridge.exposeInMainWorld('journeySetup', {
     openExternal: (url) => ipcRenderer.invoke('journey:open-external', url),
 });
 
-// A file dropped outside the app's own photo dropzone would otherwise make the window
-// navigate to file://… and blow away the SPA. Prevent the *default* (navigation) at the
-// document level; the app's own dropzone handlers run first during bubbling and still
-// read the files, so photo drag-and-drop keeps working.
+// Stop a file dropped outside the photo dropzone from navigating the window to file://…
+// Only the default action is cancelled; the dropzone still reads files during bubbling.
 window.addEventListener('dragover', (e) => { e.preventDefault(); }, false);
 window.addEventListener('drop', (e) => { e.preventDefault(); }, false);

@@ -203,7 +203,6 @@ export default function FlightImportModal({ open, onClose, onImported }) {
     setLoadingTrack(false);
   };
 
-  // Initialize map when track data is ready
   useEffect(() => {
     if (step !== STEPS.PREVIEW || !trackData || !mapContainerRef.current) return;
 
@@ -212,7 +211,7 @@ export default function FlightImportModal({ open, onClose, onImported }) {
       mapInstanceRef.current = null;
     }
 
-    // Small delay to let the container render
+    // Wait a tick so the container has rendered
     const timer = setTimeout(() => {
       if (!mapContainerRef.current) return;
 

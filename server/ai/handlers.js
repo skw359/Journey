@@ -2,9 +2,9 @@
 
 /**
  * Tool handlers for Marco. One function per tool; every query over journey data
- * lives in this file, hand-written — the model never writes a
- * query. Each handler receives already-validated arguments (tools.js), already-
- * resolved periods (periods.js), and a `ctx`:
+ * lives in this file, hand-written, because the model never writes SQL. Each
+ * handler receives already-validated arguments (tools.js), already-resolved
+ * periods (periods.js), and a `ctx`:
  *
  *   ctx = {
  *     query(text, params) -> { rows }   tenant-scoped executor, injected —
@@ -33,20 +33,13 @@ const {
 } = require('./format');
 const { todayInZone, rangeLabel, addDays } = require('./periods');
 
-/* ------------------------------------------------------------------ *
- * Shared SQL building blocks
- * ------------------------------------------------------------------ */
-
 /**
  * Visibility filter matching GET /api/routes exactly: a journey Marco counts
  * is a journey the dashboard shows.
  */
 const VISIBLE = require('../utils/visibility').visibleSql('$1');
 
-/**
- * Sum of per-journey moving time, from the recorded timestamps rather than
- * the display-formatted duration text column.
- */
+// Moving time from the recorded timestamps, not the display-formatted duration text column.
 const DURATION_SUM = `COALESCE(SUM(EXTRACT(EPOCH FROM (end_time - start_time)))
       FILTER (WHERE start_time IS NOT NULL AND end_time IS NOT NULL AND end_time > start_time), 0)::float`;
 
@@ -95,7 +88,6 @@ function buildWhere({ range, mode, exclude = null, datedOnly = false }, ctx) {
     return { where: `WHERE ${clauses.join(' AND ')}`, params };
 }
 
-/** Aggregate totals for one period. */
 async function aggregate(ctx, { range, mode, exclude = null, datedOnly = false }) {
     const { where, params } = buildWhere({ range, mode, exclude, datedOnly }, ctx);
     const { rows } = await ctx.query(`
@@ -132,11 +124,8 @@ function undatedCaveat(n) {
         : '';
 }
 
-/* ------------------------------------------------------------------ *
- * Calendar arithmetic for per-unit averages. Civil YYYY-MM-DD strings,
- * parsed as UTC midnights so a day is always exactly 24h here — DST lives
- * in Postgres, which produced the civil dates in the first place.
- * ------------------------------------------------------------------ */
+// Civil YYYY-MM-DD dates are parsed as UTC midnights, so a day is always exactly
+// 24h here. DST stays in Postgres, which produced the civil dates.
 
 const DAY_MS = 86400000;
 const AVERAGE_UNIT_DAYS = { day: 1, week: 7, month: 30.4375 }; // 365.25 / 12
@@ -172,9 +161,7 @@ function modePhrase(mode) {
     return mode && mode !== 'any' ? `, ${modeLabel(mode)} only` : '';
 }
 
-/* ------------------------------------------------------------------ *
- * Metric definitions shared by compare_periods and stats_summary
- * ------------------------------------------------------------------ */
+// Metric definitions shared by compare_periods and stats_summary.
 
 const METRIC_INFO = {
     distance: { field: 'distance_mi', kind: 'distance', label: 'Distance' },
@@ -185,11 +172,7 @@ const METRIC_INFO = {
     journey_count: { field: 'journey_count', kind: 'count', label: 'Journey count' },
 };
 
-/* ------------------------------------------------------------------ *
- * Change breakdown for additive comparisons: which trips moved the
- * total, the busiest day on each side, and a like-for-like baseline
- * when the near period is still in progress.
- * ------------------------------------------------------------------ */
+// Change breakdown for compare_periods: which trips moved the total, and the busiest day per side.
 
 // Per-journey contribution for metrics that sum; means (speeds) don't attribute.
 const ROW_VALUE = {
@@ -358,10 +341,6 @@ function sameDaysCutoff(rangeA, rangeB) {
     return cut < rangeB.end ? cut : null;
 }
 
-/* ------------------------------------------------------------------ *
- * compare_periods
- * ------------------------------------------------------------------ */
-
 async function compare_periods(args, periods, ctx) {
     const info = METRIC_INFO[args.metric];
     const rangeA = periods.period_a;
@@ -481,10 +460,6 @@ async function compare_periods(args, periods, ctx) {
     };
 }
 
-/* ------------------------------------------------------------------ *
- * stats_summary
- * ------------------------------------------------------------------ */
-
 async function stats_summary(args, periods, ctx) {
     const range = periods.period;
     const exclude = periods.exclude || null;
@@ -512,7 +487,7 @@ async function stats_summary(args, periods, ctx) {
     };
     if (excluding) data.excluded = describeRange(exclude);
 
-    // ---- The denominator: days actually counted ----------------------
+    // The denominator: days actually counted.
     let span = null;
     if (averagePer) {
         const spanStart = bounded ? range.start : await firstJourneyDay(ctx, { mode: args.travel_mode });
@@ -546,7 +521,7 @@ async function stats_summary(args, periods, ctx) {
         data.average = average;
     }
 
-    // ---- Averaging summaries ------------------------------------------
+    // Averaging summaries.
     if (averagePer) {
         if (!span) {
             return {
@@ -577,7 +552,7 @@ async function stats_summary(args, periods, ctx) {
         };
     }
 
-    // ---- Plain totals (with or without an exclusion) -------------------
+    // Plain totals, with or without an exclusion.
     if (totals.journey_count === 0) {
         return {
             data,
@@ -599,10 +574,6 @@ async function stats_summary(args, periods, ctx) {
         summary: `${scope(range.label)}: ${parts.join(', ')}.${undatedCaveat(undated)}`,
     };
 }
-
-/* ------------------------------------------------------------------ *
- * new_places
- * ------------------------------------------------------------------ */
 
 const GRANULARITY_COLUMN = {
     city: 'cities_passed',
@@ -770,9 +741,7 @@ async function new_places(args, periods, ctx) {
     };
 }
 
-/* ------------------------------------------------------------------ *
- * Place-name normalization (shared by place_visits and trips_between)
- * ------------------------------------------------------------------ */
+// Place-name normalization, shared by place_visits and trips_between.
 
 function escapeLike(value) {
     return String(value).replace(/([\\%_])/g, '\\$1');
@@ -897,10 +866,6 @@ function nameMatches(name, mode, terms) {
     if (mode === 'words') return terms.every((t) => n.includes(t.toLowerCase()));
     return terms.some((t) => n.includes(t.toLowerCase()));
 }
-
-/* ------------------------------------------------------------------ *
- * place_visits
- * ------------------------------------------------------------------ */
 
 async function place_visits(args, periods, ctx) {
     const range = periods.period;
@@ -1122,10 +1087,6 @@ async function place_visits(args, periods, ctx) {
             + `in ${range.label}${rolesText}${firstLast}.${matchNote}${stateNote}${missingNote}`,
     };
 }
-
-/* ------------------------------------------------------------------ *
- * trips_between
- * ------------------------------------------------------------------ */
 
 async function trips_between(args, periods, ctx) {
     const range = periods.period;
@@ -1384,12 +1345,8 @@ async function trips_between(args, periods, ctx) {
     };
 }
 
-/* ------------------------------------------------------------------ *
- * list_journeys
- * ------------------------------------------------------------------ */
-
-// Whitelisted ORDER BY fragments — sort values are already schema-enum-checked,
-// this map is the second lock on the door.
+// Whitelisted ORDER BY fragments. Sort is already enum-checked upstream, so this
+// map is the second guard.
 const SORT_SQL = {
     distance_desc: 'distance DESC NULLS LAST',
     distance_asc: 'distance ASC NULLS LAST',
@@ -1456,10 +1413,6 @@ async function list_journeys(args, periods, ctx) {
     };
 }
 
-/* ------------------------------------------------------------------ *
- * travel_mode_breakdown
- * ------------------------------------------------------------------ */
-
 async function travel_mode_breakdown(args, periods, ctx) {
     const range = periods.period;
     const { where, params } = buildWhere({ range }, ctx);
@@ -1501,10 +1454,6 @@ async function travel_mode_breakdown(args, periods, ctx) {
         summary: `${range.label} — ${fmtDistance(totalMi, ctx.units)} total. ${parts.join('; ')}.`,
     };
 }
-
-/* ------------------------------------------------------------------ *
- * Dispatch
- * ------------------------------------------------------------------ */
 
 function describeRange(range) {
     return {

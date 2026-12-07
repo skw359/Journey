@@ -110,11 +110,9 @@ function nearestOnSegment(track, i, px, py) {
  * Nearest point on the route to a projected coordinate, or null when nothing
  * lies within `maxDist` (map units).
  *
- * `prefer` is the handle's current position while it is being dragged. A
- * candidate on the stretch of route next to it wins unless something elsewhere
- * is more than `preferSlack` (map units) closer, so dragging along an
- * out-and-back walk stays on the leg the user grabbed instead of hopping to the
- * parallel one, while a deliberate move onto the other leg still switches.
+ * `prefer` (the handle's position while dragging) wins over a parallel leg unless
+ * another stretch is more than `preferSlack` (map units) closer, so dragging on
+ * an out-and-back walk doesn't hop legs, yet a deliberate move still switches.
  */
 export function snapToTrack(track, px, py, { maxDist = Infinity, prefer = null, preferSlack = 0 } = {}) {
   if (!track || track.n === 0) return null;

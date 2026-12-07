@@ -1,9 +1,9 @@
 /**
- * One tidy line per API request: timestamp, method, status, path, duration.
+ * One line per API request: timestamp, method, status, path, duration.
  *
- * Static assets (the React bundle, photos, avatars, favicons) are skipped so
- * the console stays a readable stream of API activity rather than a flood of
- * chunk fetches. Set JOURNEY_LOG_HTTP=0 to turn request lines off entirely.
+ * Static assets and other noisy paths are skipped so the console stays a
+ * readable stream of API activity. Errors are always logged. Set
+ * JOURNEY_LOG_HTTP=0 to turn request lines off entirely.
  */
 
 'use strict';

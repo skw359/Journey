@@ -294,15 +294,12 @@ export default function Atlas({ sidebarCollapsed = false }) {
 
     const tooltipEl = tooltipRef.current;
 
-    // Hit testing measures against geometry rather than rendered pixels. OL's
-    // canvas hit detection redrew every candidate and read it back with
-    // getImageData, which over dense areas cost hundreds of milliseconds per
-    // pointer move, and the GPU journey layer has no pixels to read back.
-    // Calls `callback` with each journey, marker and cluster within
-    // HIT_TOLERANCE pixels of `coordinate`, in the order forEachFeatureAtPixel
-    // visits them: features under the pointer first (topmost layer, then
-    // topmost feature), then near misses, nearest first. Returns the first
-    // truthy callback result. The building probe's outline is never hit.
+    // Tests geometry rather than pixels: OL's canvas hit detection read back
+    // getImageData per candidate (slow over dense areas), and the GPU journey
+    // layer has no pixels to read. Calls `callback` for each journey, marker and
+    // cluster within HIT_TOLERANCE px of `coordinate`, in forEachFeatureAtPixel
+    // order: under the pointer first, then near misses, nearest first. Returns
+    // the first truthy callback result. The building probe is never hit.
     const scratchPoint = [0, 0];
     const forEachAtlasFeatureAt = (coordinate, callback) => {
       const view = map.getView();
@@ -449,7 +446,6 @@ export default function Atlas({ sidebarCollapsed = false }) {
       });
 
       if (hoveredCluster) {
-        // Rebuild the hull only when the hovered cluster actually changes.
         const uid = getUid(hoveredCluster);
         if (uid !== lastHullUid) {
           hullSource.clear();
@@ -487,7 +483,6 @@ export default function Atlas({ sidebarCollapsed = false }) {
     };
     map.on('pointermove', onPointerMove);
 
-    // What of the Atlas's own is under this coordinate?
     const hitAtlasFeature = (coordinate) => {
       let routeId = null;
       let clusterFeatures = null;
@@ -776,12 +771,11 @@ export default function Atlas({ sidebarCollapsed = false }) {
     const markerSource = markerSourceRef.current;
     if (!map || !routeSource || !markerSource) return;
 
-    // While the cluster source is attached, every markerSource mutation makes it
-    // re-cluster the entire set, so filling the source is quadratic. Detach it
-    // for the whole rebuild and let the re-attach below do a single pass.
-    // Features are still added one at a time rather than via addFeatures(),
-    // because a bulk r-tree load changes feature iteration order, which would
-    // change both how markers group and the order lines overdraw each other.
+    // While attached, each markerSource mutation re-clusters the whole set
+    // (quadratic), so detach for the rebuild and re-attach once at the end.
+    // Features are added one at a time, not via addFeatures(): a bulk r-tree
+    // load changes iteration order, which would change marker grouping and
+    // line overdraw order.
     const clusterSource = clusterSourceRef.current;
     clusterSource?.setSource(null);
 
@@ -915,7 +909,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
 
   // Recoloring rewrites one property on existing features rather than rebuilding.
   // showRoutes/showMarkers/clusterMarkers are handled by layer visibility above,
-  // and distanceUnit only affects tooltips, which are now built on hover.
+  // and distanceUnit only affects tooltips, which are built on hover.
   const recolorRoutes = useEffectEvent(() => {
     if (loading || mapMode !== 'lines') return;
     applyRouteColors();

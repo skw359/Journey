@@ -1,8 +1,7 @@
 // Client-side aggregation of route objects into travel stats.
 // Mirrors the server aggregation in server/routes/maps.js (the /alltime-map-data
-// handler, ~lines 145-228) so filtered numbers stay consistent with the
-// all-time numbers the server produces. Keep the rounding/format logic here in
-// sync with that handler.
+// handler) so filtered numbers stay consistent with the all-time numbers. Keep
+// the rounding/format logic here in sync with that handler.
 
 function formatTotalTime(ms) {
   if (ms <= 0) return null;

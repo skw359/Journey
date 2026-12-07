@@ -1,20 +1,14 @@
 'use strict';
 
 /**
- * Conversation memory for Marco — the sanitizer for client-sent transcripts.
+ * Conversation memory for Marco: sanitizes the client-sent transcript.
  *
- * The transcript lives in the CLIENT: it is literally the chat on screen, so
- * the server never stores conversation state. Each /api/ask request carries
- * the recent completed turns, this module reduces them to something safe to
- * put in front of the model, and both Ollama rounds see the result. New chat
- * or a page reload empties the transcript, and with it the memory — exactly
- * what the UI already shows.
+ * The transcript lives in the client (it is the chat on screen), so the server
+ * stores no conversation state. A new chat or page reload empties the memory.
  *
- * The caps are NOT about the context window — the Ollama box runs 64k and ten
- * short turns are a couple of KB. They are about small models drifting when
- * handed long transcripts: stale periods and places start bleeding into new
- * tool calls. Follow-ups only ever reference the last few turns, so that is
- * all we forward.
+ * The caps are not about the context window (the Ollama box runs 64k). They
+ * keep small models from drifting: long transcripts leak stale periods and
+ * places into new tool calls, and follow-ups only reference the last few turns.
  */
 
 const MAX_HISTORY_MESSAGES = 10;        // 5 exchanges

@@ -6,9 +6,8 @@ require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// The statistics the upload route computed before the shared module existed, kept as an
-// oracle: new uploads must produce exactly the same numbers. One deliberate difference: the
-// average elevation is taken over the points that have one (it used to divide by every point).
+// Oracle: the upload route's original statistics code. New uploads must produce the same
+// numbers, except average elevation, which is taken over the points that have one.
 function legacyUploadStats(rows) {
     const { haversine } = require('../utils/geo');
     const s = {

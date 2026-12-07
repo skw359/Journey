@@ -32,7 +32,7 @@ function roundCoord(coord) {
     return [Math.round(coord[0] * 1e6) / 1e6, Math.round(coord[1] * 1e6) / 1e6];
 }
 
-// Evenly spaced picks, first and last included (as maps.js always sampled).
+// Evenly spaced picks, first and last included.
 function downsample(coords, max) {
     if (max <= 0) return coords;
     if (coords.length <= max) return coords;

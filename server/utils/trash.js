@@ -54,8 +54,7 @@ function toTrashSummary(row) {
     };
 }
 
-// Build the API-shaped detail object for a trashed journey so the frontend can
-// render it with the exact same components used for active journeys.
+// API-shaped detail for a trashed journey, so the frontend can reuse the active-journey components.
 function snapshotToDetail(snapshot, summaryRow) {
     const route = { ...(snapshot.route || {}) };
     // JSONB stores Date columns as ISO strings; toApiRoute expects Date objects.

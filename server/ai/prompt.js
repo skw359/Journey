@@ -55,9 +55,7 @@ function renderPeriodTable(resolved) {
  * @param {object} opts
  * @param {string} opts.timeZone        IANA zone, e.g. 'America/New_York'
  * @param {Date}   [opts.now]           injectable clock so evals are reproducible
- * @param {string} [opts.units]         'imperial' | 'metric' (from users.unit_preference)
- * @param {string} [opts.displayName]   used only to make the assistant's prose natural
- */
+ * @param {string} [opts.units]         'imperial' | 'metric' (from users.unit_preference) */
 function buildSystemPrompt(opts) {
     const { timeZone, now = new Date(), units = 'imperial' } = opts;
     const today = todayInZone(timeZone, now);

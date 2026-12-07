@@ -32,7 +32,7 @@ function createRouter({ staticApp, staticFonts, store, proxy, dataService, media
         const pathname = url.pathname || '/';
         const method = request.method.toUpperCase();
 
-        // 1. Bundled fonts (rewritten @import targets) — always local.
+        // Bundled fonts (rewritten @import targets) are always local.
         if (pathname.startsWith('/__fonts/')) {
             const res = await staticFonts.serve(pathname);
             return res || new Response('font not found', { status: 404 });
@@ -42,14 +42,14 @@ function createRouter({ staticApp, staticFonts, store, proxy, dataService, media
             return handleServerPath(request, url, pathname, method);
         }
 
-        // 3. Everything else is a static asset or an SPA route → the bundle.
+        // Everything else is a static asset or an SPA route, served from the bundle.
         const res = await staticApp.serve(pathname);
         if (res) return res;
         return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
     }
 
     async function handleServerPath(request, url, pathname, method) {
-        // --- Atlas endpoints: served from memory when the store is warm --------------
+        // Atlas endpoints are served from memory when the store is warm.
         if (method === 'GET' && store.ready) {
             if (pathname === '/api/alltime-map-data') {
                 return storeJson(store.allTimeMapData(url.searchParams));
@@ -64,7 +64,7 @@ function createRouter({ staticApp, staticFonts, store, proxy, dataService, media
             }
         }
 
-        // --- Photos / avatars: RAM cache in front of the proxy -----------------------
+        // Photos and avatars: RAM cache in front of the proxy.
         if (method === 'GET' && (pathname.startsWith('/photos/') || pathname.startsWith('/api/auth/avatar/'))) {
             const key = pathname; // filenames are content-hashed
             const cached = mediaCache.get(key);
@@ -74,13 +74,13 @@ function createRouter({ staticApp, staticFonts, store, proxy, dataService, media
             return res;
         }
 
-        // --- Auth status / login / logout: buffer so we can react to session changes -
+        // Auth status, login and logout are buffered so session changes can be observed.
         if (method !== 'GET' && (pathname === '/api/auth/login' || pathname === '/api/auth/logout')
             || (method === 'GET' && pathname === '/api/auth/status')) {
             return handleAuthMutating(request, url, pathname, method);
         }
 
-        // --- Everything else: straight proxy (streamed) ------------------------------
+        // Everything else is proxied straight through (streamed).
         const res = await proxy.forward(request, url);
         // After a successful mutation, keep the store fresh.
         if (res.status >= 200 && res.status < 300 && method !== 'GET') {

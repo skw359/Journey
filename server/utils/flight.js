@@ -9,8 +9,7 @@ const { formatDuration } = require('./format');
 const { maxOf } = require('./journeyStats');
 const log = require('../utils/logger').scope('flight');
 
-// ── Config cache (mirrors weather.js pattern) ────────────────────────
-
+// Config cache, mirroring weather.js.
 let _configCache = null;
 let _configCacheTime = 0;
 const CONFIG_CACHE_MS = 30_000;
@@ -37,8 +36,6 @@ function clearConfigCache() {
     _configCacheTime = 0;
 }
 
-// ── Airport data ─────────────────────────────────────────────────────
-
 let _airports = null;
 
 function getAirports() {
@@ -52,8 +49,6 @@ function lookupAirport(iata) {
     const airports = getAirports();
     return airports[iata.toUpperCase()] || null;
 }
-
-// ── Great-circle synthesis ───────────────────────────────────────────
 
 function toRad(deg) { return deg * Math.PI / 180; }
 function toDeg(rad) { return rad * 180 / Math.PI; }
@@ -78,10 +73,7 @@ function intermediatePoint(lat1, lon1, lat2, lon2, f) {
     return [toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))), toDeg(Math.atan2(y, x))];
 }
 
-/**
- * Generate a realistic altitude profile for a flight.
- * Returns altitude in meters for a given fraction f (0-1) of the flight.
- */
+/** Altitude in meters at fraction f (0-1) of the flight: climb, cruise, descent. */
 function flightAltitudeM(f) {
     const cruiseM = 10668; // 35,000 ft
     const climbEnd = 0.12;
@@ -97,9 +89,6 @@ function flightAltitudeM(f) {
     return cruiseM;
 }
 
-/**
- * Generate a synthetic flight track using great-circle interpolation.
- */
 function synthesizeTrack(depAirport, arrAirport, departureTime, arrivalTime) {
     const numPoints = 100;
     const depTime = new Date(departureTime).getTime();
@@ -168,8 +157,6 @@ function synthesizeTrack(depAirport, arrAirport, departureTime, arrivalTime) {
     };
 }
 
-// ── FlightAware AeroAPI ──────────────────────────────────────────────
-
 const AEROAPI_BASE = 'https://aeroapi.flightaware.com/aeroapi';
 const AEROAPI_TIMEOUT_MS = 15_000;
 
@@ -201,9 +188,6 @@ async function flightAwareFetch(endpoint, apiKey) {
     return res.json();
 }
 
-/**
- * Convert FlightAware flight object to our normalized format.
- */
 function normalizeFlightAwareFlight(fa) {
     const airports = getAirports();
     const depCode = fa.origin?.code_iata || fa.origin?.code || '';
@@ -241,12 +225,7 @@ function normalizeFlightAwareFlight(fa) {
     };
 }
 
-// ── Public API ───────────────────────────────────────────────────────
-
-/**
- * Search for flights matching the given criteria.
- * Returns an array of normalized flight objects.
- */
+/** Returns an array of normalized flight objects. */
 async function searchFlights(departure, arrival, date, departureTime, flightNumber) {
     const config = await getFlightConfig();
     const airports = getAirports();
@@ -324,10 +303,7 @@ async function searchFlights(departure, arrival, date, departureTime, flightNumb
     }];
 }
 
-/**
- * Get the flight track (coordinate path) for a given flight.
- * Returns Journey-compatible track data.
- */
+/** Returns Journey-compatible track data. */
 async function getFlightTrack(flightId, departure, arrival, departureTime, arrivalTime) {
     const config = await getFlightConfig();
     const airports = getAirports();

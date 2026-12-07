@@ -1,31 +1,17 @@
 'use strict';
 
 /**
- * RouteStore — the "lots of memory" part of the desktop app.
+ * RouteStore: in-memory copy of every journey's full-resolution coordinates, answering
+ * `/api/alltime-map-data` and `/api/routes/:id` from RAM. Output must match the server
+ * (server/routes/maps.js, journeys.js), so ported logic stays textually faithful. Viewport
+ * (bounds) requests return evenly spaced full-resolution points where the server sends simplified lines.
  *
- * Holds every journey's full-resolution coordinates in typed arrays and answers
- * `/api/alltime-map-data` from RAM, in a few milliseconds. Overviews match
- * `server/routes/maps.js` byte for byte; viewport (bounds) requests return evenly spaced
- * full-resolution points where the server sends its simplified lines. The heatmap comes
- * from the server, which keeps an exact per-account grid.
- *
- * It also caches full-resolution journey detail responses (`GET /api/routes/:id`) as
- * JSON text and derives the down-sampled variants the Dashboard asks for, mirroring the
- * `sampleIndices` logic in `server/routes/journeys.js`.
- *
- * The store is pure logic (no Electron, no network) so it can run inside a worker
- * thread and be unit-tested against the real server handlers.
- *
- * Seed data is the server's own `GET /api/alltime-map-data?maxPoints=0` response, so
- * formatting decisions the server already made (distance strings, ISO timestamps,
- * travelMode fallback, stats, bounds) are reused verbatim rather than re-derived.
+ * Pure logic (no Electron, no network) so it can be unit-tested against the server handlers.
+ * Seed data is the server's own all-time payload, so its formatting (distance strings,
+ * timestamps, travelMode fallback, stats, bounds) is reused rather than re-derived.
  */
 
 const RESPONSE_CACHE_LIMIT = 16;
-
-/* ------------------------------------------------------------------------------------ */
-/* Helpers ported from server/routes/maps.js — keep these textually faithful.            */
-/* ------------------------------------------------------------------------------------ */
 
 /** Server: `downsample(coords, max)` — evenly spaced picks using Math.round. */
 function pickIndicesRound(total, max) {
@@ -151,10 +137,6 @@ function isCleanPair(c) {
         && typeof c[0] === 'number' && Number.isFinite(c[0])
         && typeof c[1] === 'number' && Number.isFinite(c[1]);
 }
-
-/* ------------------------------------------------------------------------------------ */
-/* Route records                                                                         */
-/* ------------------------------------------------------------------------------------ */
 
 /**
  * Build the in-memory record for one route object from the all-time payload.
@@ -290,10 +272,6 @@ function coordsJson(rec, picks, rounded = false) {
     return '[' + parts.join(',') + ']';
 }
 
-/* ------------------------------------------------------------------------------------ */
-/* The store                                                                             */
-/* ------------------------------------------------------------------------------------ */
-
 class RouteStore {
     constructor() {
         this.generation = 0;
@@ -331,12 +309,8 @@ class RouteStore {
 
     /**
      * Load (or reload) the store from a parsed `GET /api/alltime-map-data?maxPoints=0`
-     * payload. Replaces everything atomically. Cached details are kept.
-     *
-     * When the raw response `text` is also given, each route's full-resolution
-     * coordinate text is sliced straight out of it (V8 keeps a reference, no copy), so a
-     * later `maxPoints=0` request costs a concatenation instead of re-serializing
-     * millions of numbers.
+     * payload, replacing map data atomically. Cached details are kept. If the raw response
+     * `text` is given, each route's coordinate text is sliced from it (no re-serialization).
      */
     loadAllTimePayload(payload, text) {
         const routes = Array.isArray(payload?.routes) ? payload.routes : [];
@@ -391,8 +365,6 @@ class RouteStore {
         return this.records.map((r) => r.id);
     }
 
-    /* ---------------------------- /api/alltime-map-data ---------------------------- */
-
     /**
      * @param {URLSearchParams|Record<string,string>} query
      * @returns {string} JSON text identical to the server's `res.json(...)` output
@@ -432,8 +404,6 @@ class RouteStore {
         this.remember(cacheKey, text);
         return text;
     }
-
-    /* ------------------------------ GET /api/routes/:id ---------------------------- */
 
     /** Store the server's full-resolution (`maxPoints=0`) detail response text. */
     putDetail(id, text) {
@@ -513,8 +483,6 @@ class RouteStore {
         route.isFullResolution = false;
         return JSON.stringify(route);
     }
-
-    /* ------------------------------------ misc ------------------------------------- */
 
     remember(key, text) {
         if (this.responseCache.size >= RESPONSE_CACHE_LIMIT) {

@@ -1,11 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-// Real US state boundaries, so "states visited" means the point is actually
-// inside the state. The previous bounding-box test credited a point to every
-// state whose lat/lon rectangle contained it, which put Las Vegas in
-// California (CA's rectangle reaches east to -114.13) and every trip around
-// the Beltway in both Maryland and Virginia at once.
+// Real state polygons, not bounding boxes: a box test puts Las Vegas in California
+// (CA's box reaches east to -114.13) and the DC Beltway in both Maryland and Virginia.
 //
 // us-states.geojson is Census TIGER-derived (public domain), trimmed to the
 // 50 states + DC and rounded to 5 decimal places (~1 m).
@@ -21,12 +18,9 @@ const GRID_DEG = 1;
 // Maryland then means ~50 edges instead of its whole ~2,000-vertex outline.
 const BAND_DEG = 0.05;
 
-// Coordinates within ~110 m of each other resolve to the same state, so the
-// aggregate helper tests one point per cell — the same trade passedThrough.js
-// makes when caching geocoder answers. Cell keys are packed into a
-// single integer rather than a string: over a full history the dedupe key is
-// built millions of times, and toFixed() there costs more than every
-// point-in-polygon test combined.
+// Points within ~110 m resolve to the same state, so statesForCoords tests one point per cell.
+// Cell keys are packed into an integer: a string key built millions of times costs more than
+// the point-in-polygon tests.
 const CELL_SCALE = 1000;                     // 3 decimal places, ~110 m
 const CELL_LON_SPAN = 360 * CELL_SCALE + 1;  // stride, so lat and lon can't collide
 

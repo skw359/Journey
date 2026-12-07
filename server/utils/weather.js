@@ -93,8 +93,6 @@ function clearConfigCache() {
     _configCacheTime = 0;
 }
 
-// ── Location: the start's city, never the exact point ─────────────────
-
 const GEOCODE_TIMEOUT_MS = 8000;
 // Weather providers get a deadline too: a sounding lookup holds a request open while it waits.
 const WEATHER_TIMEOUT_MS = 15000;
@@ -205,8 +203,6 @@ async function resolveWeatherLocation(lat, lon) {
     return gridLocation(lat, lon);
 }
 
-// ── Open-Meteo (free, historical forecast) ─────────────────────────────
-
 async function fetchFromOpenMeteo(lat, lon, startTime) {
     const date = new Date(startTime);
     const dateStr = date.toISOString().slice(0, 10);
@@ -284,8 +280,6 @@ function wmoToDescription(code) {
     return descriptions[code] || 'unknown';
 }
 
-// ── OpenWeather (requires API key, current weather) ────────────────────
-
 async function fetchFromOpenWeather(lat, lon, apiKey) {
     if (!apiKey) throw new Error('OpenWeather API key not configured');
 
@@ -324,8 +318,6 @@ function owIconToWmo(iconCode) {
     return map[iconCode] || '0';
 }
 
-// ── Custom URL provider ────────────────────────────────────────────────
-
 async function fetchFromCustom(urlTemplate, lat, lon, startTime, apiKey, city) {
     if (!urlTemplate) throw new Error('Custom weather URL not configured');
 
@@ -355,8 +347,6 @@ async function fetchFromCustom(urlTemplate, lat, lon, startTime, apiKey, city) {
         icon: String(data.icon ?? data.weather_code ?? data.code ?? '0'),
     };
 }
-
-// ── Public API ─────────────────────────────────────────────────────────
 
 /** Weather at a resolved location (see resolveWeatherLocation), cached by place and hour. */
 async function fetchWeatherForLocation(location, startTime) {
@@ -479,8 +469,6 @@ async function backfillWindDirections() {
 
     return { filled, pending };
 }
-
-// ── Atmospheric Sounding (pressure-level profile) ─────────────────────
 
 const PRESSURE_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200];
 

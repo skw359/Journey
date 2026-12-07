@@ -2,8 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const log = require('./logger').scope('thumbs');
 
-// sharp is optional: without it, thumbnail requests are answered with the
-// full-size photo, exactly as before thumbnails existed.
+// sharp is optional: without it, thumbnail requests get the full-size photo.
 let sharp = null;
 try {
     sharp = require('sharp');

@@ -48,7 +48,6 @@ export default function SoundingChart({ data }) {
     const pBot = Math.max(...levels.map(l => l.pressure));
     const pTop = Math.min(...levels.map(l => l.pressure));
 
-    // Convert all temps for range calc
     const allTemps = levels.flatMap(l => {
       const vals = [convertTemperature(l.temp)];
       if (l.dewpoint != null) vals.push(convertTemperature(l.dewpoint));
@@ -65,7 +64,6 @@ export default function SoundingChart({ data }) {
     const fgDim = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)';
     const bg = isDark ? '#1a1a2e' : '#f5f7fa';
 
-    // Background
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -136,7 +134,6 @@ export default function SoundingChart({ data }) {
     });
     ctx.stroke();
 
-    // Draw data points
     levels.forEach(l => {
       const x = tempToX(convertTemperature(l.temp), tMin, tMax);
       const y = pressureToY(l.pressure, pTop, pBot);
@@ -168,7 +165,6 @@ export default function SoundingChart({ data }) {
       ctx.fillText(`${arrow} ${(ws ?? 0).toFixed(0)}`, x, y + 4);
     });
 
-    // Wind column label
     ctx.font = '10px system-ui, sans-serif';
     ctx.fillStyle = fg;
     ctx.textAlign = 'left';

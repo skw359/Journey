@@ -83,10 +83,8 @@ async function requireAuth(req, res, next) {
   await notAuthenticated(res);
 }
 
-// Counts a pairing token as used on a route that doesn't require one. The iOS app's first
-// request after scanning a code is /ping, which is open to anyone, so without this the code
-// stayed "waiting to be scanned" and expired unless the phone happened to call something
-// authenticated within the pending window.
+// Counts a pairing token as used on an open route. The iOS app's first request after scanning
+// is /ping; without this the code stayed "waiting to be scanned" and expired.
 async function notePairingTokenUse(req) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return;

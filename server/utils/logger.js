@@ -18,10 +18,6 @@
 const os = require('os');
 const fs = require('fs');
 
-// ---------------------------------------------------------------------------
-// Capability detection
-// ---------------------------------------------------------------------------
-
 const STYLE = (process.env.JOURNEY_LOG_STYLE || '').toLowerCase();
 
 /**
@@ -68,10 +64,6 @@ const TRUECOLOR = COLOR && (
     ['vscode', 'Windows_Terminal', 'iTerm.app', 'ghostty', 'WezTerm'].includes(process.env.TERM_PROGRAM) ||
     process.platform === 'win32'
 );
-
-// ---------------------------------------------------------------------------
-// Color primitives (256-color, degrades to no-op)
-// ---------------------------------------------------------------------------
 
 const esc = (open, close) => (s) => (COLOR ? `\x1b[${open}m${s}\x1b[${close}m` : String(s));
 
@@ -136,19 +128,11 @@ const width = (s) => String(s).replace(ANSI_RE, '').length;
 const padEnd = (s, n) => s + ' '.repeat(Math.max(0, n - width(s)));
 const padStart = (s, n) => ' '.repeat(Math.max(0, n - width(s))) + s;
 
-// ---------------------------------------------------------------------------
-// Glyphs
-// ---------------------------------------------------------------------------
-
 const G = UNICODE
     ? { ok: '✔', warn: '▲', err: '✖', skip: '○', dot: '·', arrow: '→', turn: '↳', bar: '│',
         tl: '╭', tr: '╮', bl: '╰', br: '╯', h: '─', v: '│' }
     : { ok: 'v', warn: '!', err: 'x', skip: 'o', dot: '-', arrow: '>', turn: '->', bar: '|',
         tl: '+', tr: '+', bl: '+', br: '+', h: '-', v: '|' };
-
-// ---------------------------------------------------------------------------
-// Levels
-// ---------------------------------------------------------------------------
 
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40, silent: 99 };
 const THRESHOLD = LEVELS[(process.env.JOURNEY_LOG_LEVEL || 'info').toLowerCase()] ?? LEVELS.info;
@@ -179,10 +163,7 @@ function scopePaint(name) {
     return scopeColorCache.get(name);
 }
 
-// ---------------------------------------------------------------------------
-// Layout constants — every runtime line aligns to these columns
-// ---------------------------------------------------------------------------
-
+// Every runtime line aligns to these columns.
 const GUTTER = '  ';
 const LEVEL_W = 6;   // fits 'DELETE' so request lines share the level column
 const SCOPE_W = 10;
@@ -198,10 +179,6 @@ function stamp() {
 function write(stream, line) {
     (stream === 'err' ? process.stderr : process.stdout).write(line + '\n');
 }
-
-// ---------------------------------------------------------------------------
-// Message formatting
-// ---------------------------------------------------------------------------
 
 // Existing call sites prefix messages like "[Weather] Failed to fetch".
 // Lift that prefix out into the scope column instead of leaving it inline.
@@ -279,10 +256,6 @@ function emit(level, scope, args) {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Banner + boot sequence
-// ---------------------------------------------------------------------------
 
 const WORDMARK = [
     '     ██╗ ██████╗ ██╗   ██╗██████╗ ███╗   ██╗███████╗██╗   ██╗',
@@ -401,10 +374,6 @@ function ready({ port, startedAt, publicUrl }) {
     box(ms !== null ? `ready in ${ms}ms` : 'ready', rows);
 }
 
-// ---------------------------------------------------------------------------
-// HTTP request line
-// ---------------------------------------------------------------------------
-
 const METHOD_PAINT = {
     GET: C.cyan, POST: C.green, PUT: C.yellow, PATCH: C.yellow,
     DELETE: C.red, OPTIONS: C.faint, HEAD: C.faint,
@@ -432,10 +401,6 @@ function http({ method, url, status, ms }) {
         padStart(ms >= 500 ? C.orange(duration) : dim(duration), 7);
     write('out', line.trimEnd());
 }
-
-// ---------------------------------------------------------------------------
-// Public surface
-// ---------------------------------------------------------------------------
 
 function makeLogger(scope) {
     return {

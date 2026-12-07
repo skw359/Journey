@@ -4,9 +4,8 @@
   position: relative;
 }
 
-/* The sidebar sits over the map rather than beside it, so opening or closing
-   it never resizes the map: every resize redraws every journey, and doing that
-   on each frame of the slide made it stutter. */
+/* Overlays the map rather than sitting beside it: resizing the map on each
+   frame of the slide would redraw every journey and make it stutter. */
 .atlas-sidebar {
   position: absolute;
   top: 0;

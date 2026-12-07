@@ -305,8 +305,6 @@
   }
 }
 
-/* --- Single sign-on --------------------------------------------------------
-   Uses the same theme variables as the rest of this page so the button reads
-   correctly in both light and dark, and mirrors .btn-primary's geometry so the
-   two sit together as a pair rather than looking bolted on. */
+/* Single sign-on button. Mirrors .btn-primary's geometry so the two sit together
+   as a pair rather than looking bolted on. */
 

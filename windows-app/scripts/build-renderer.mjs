@@ -1,21 +1,14 @@
 #!/usr/bin/env node
 /**
- * Builds the Journey web client into windows-app/build/renderer and bundles its web
- * fonts locally, so the desktop app renders pixel-identically with no network font
- * dependency. Never writes into ../client (uses an absolute Vite outDir).
+ * Builds the web client into build/renderer and bundles its Google Fonts locally, so the
+ * desktop app has no network font dependency. Uses an absolute Vite outDir, so ../client
+ * is never written to.
  *
  *   node scripts/build-renderer.mjs
  *
- * Steps:
- *   1. `vite build` the client straight into build/renderer.
- *   2. Find every `@import url('https://fonts.googleapis.com/…')` in the built CSS,
- *      fetch it, download each referenced .woff2 into build/fonts, and inline the
- *      resolved @font-face rules with local journey://app/__fonts/ URLs.
- *   3. Ensure assets/icon.ico exists (via make-icon.py when Python is present).
- *   4. Write build/build-info.json (default server URL, version, timestamp).
- *
- * Font bundling is best-effort: if the network is unavailable the original Google
- * @import lines are left in place and simply load online at runtime.
+ * Steps: vite build; inline each Google Fonts @import as @font-face rules pointing at
+ * journey://app/__fonts; ensure assets/icon.ico; write build/build-info.json.
+ * Font bundling is best-effort: offline, the original @import lines stay and load online.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -37,8 +30,6 @@ const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 function step(msg) { process.stdout.write(`\n▸ ${msg}\n`); }
 function info(msg) { process.stdout.write(`  ${msg}\n`); }
 
-/* ------------------------------- 1. vite build ------------------------------- */
-
 function viteBuild() {
     step('Building web client (vite)…');
     if (!fs.existsSync(path.join(CLIENT_DIR, 'node_modules'))) {
@@ -56,8 +47,6 @@ function viteBuild() {
     if (!fs.existsSync(path.join(RENDERER_DIR, 'index.html'))) throw new Error('vite build produced no index.html');
     info(`built → ${path.relative(APP_ROOT, RENDERER_DIR)}`);
 }
-
-/* ----------------------------- 2. bundle fonts ------------------------------ */
 
 function listCssFiles(dir) {
     const out = [];
@@ -144,8 +133,6 @@ function shortFont(url) {
     try { return new URL(url).searchParams.get('family')?.split(':')[0] || url; } catch { return url; }
 }
 
-/* ------------------------------- 3. app icon -------------------------------- */
-
 function ensureIcon() {
     step('Ensuring app icon…');
     const ico = path.join(APP_ROOT, 'assets', 'icon.ico');
@@ -156,8 +143,6 @@ function ensureIcon() {
     }
     info('! could not generate icon.ico (Python/Pillow missing) — electron-builder will use a default');
 }
-
-/* ----------------------------- 4. build-info -------------------------------- */
 
 function readEnvValue(file, key) {
     try {
@@ -182,8 +167,6 @@ function writeBuildInfo() {
     fs.writeFileSync(path.join(BUILD_DIR, 'build-info.json'), JSON.stringify(info2, null, 2));
     info(`default server: ${info2.defaultServerUrl || '(none — user picks on first run)'}`);
 }
-
-/* --------------------------------- main ------------------------------------ */
 
 async function main() {
     viteBuild();

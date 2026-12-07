@@ -84,7 +84,7 @@ async function ollamaRequest(baseUrl, path, { method = 'GET', body = null, timeo
  * is byte-identical to the pre-history behaviour.
  *
  * think:false — gemma4 advertises the thinking capability, and reasoning
- * tokens add latency without helping a six-way function choice. Older Ollama
+ * tokens add latency without helping pick a function. Older Ollama
  * servers that predate the flag reject it with a 400; retry once without.
  */
 async function chatToolSelect({ url, model, system, question, tools, history = [], timeoutMs = 45000, signal = null }) {

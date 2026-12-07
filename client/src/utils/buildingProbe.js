@@ -34,8 +34,6 @@ function cacheSet(key, value) {
   cache.set(key, value);
 }
 
-// OSM names are third-party data and land in innerHTML, so every interpolated
-// value goes through here.
 const DEFAULT_ACCENT = '#02d87f';
 
 // The accent differs per theme (#02d87f dark, #059669 light), so the fill is
@@ -48,6 +46,8 @@ function translucent(color, alpha) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+// OSM names are third-party data and land in innerHTML, so every interpolated
+// value goes through here.
 const esc = escapeHtml;
 
 function titleCase(tag) {
@@ -159,8 +159,6 @@ export function createBuildingProbe(popupElement, { radius = 25 } = {}) {
 
   const layer = new VectorLayer({
     source,
-    // Sits above the basemap but must never intercept a hit test aimed at a
-    // journey line, so it stays out of every layerFilter the pages use.
     style: (feature) => {
       const accent = feature.get('accent') || DEFAULT_ACCENT;
       return new Style({
@@ -168,8 +166,8 @@ export function createBuildingProbe(popupElement, { radius = 25 } = {}) {
         fill: new Fill({ color: translucent(accent, 0.18) }),
       });
     },
-    // Keeps the outline from being picked up by forEachFeatureAtPixel calls
-    // that do not pass a layerFilter.
+    // Lets hit tests that pass no layerFilter skip the outline, so it never
+    // intercepts a journey-line hit.
     properties: { buildingProbe: true },
   });
 

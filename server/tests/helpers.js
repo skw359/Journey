@@ -128,8 +128,6 @@ function agent(origin, { bearer } = {}) {
     };
 }
 
-// ── Synthetic journey uploads ────────────────────────────────────────────
-
 const CSV_HEADER = 'ts_ms,lat,lon,ele_m,speed_ms,waypoint,note';
 
 /** Rows along a line heading north-east at roughly `speedMps`, one per second. */

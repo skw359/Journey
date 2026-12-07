@@ -85,8 +85,8 @@ function createApp({ sessionSecret }) {
     app.use(securityHeaders);
     app.use(bodyDeadline);
 
-    // Public landing page at /landing — static, no session or auth. Mounted ahead of the session
-    // middleware so a visit never touches the session store, and ahead of the SPA catch-all.
+    // Public landing page at /landing: static, no session or auth. Mounted ahead of the session
+    // middleware so a visit never touches the session store, and before the SPA catch-all.
     const LANDING_DIR = path.join(PROJECT_ROOT, 'landing');
     if (fs.existsSync(LANDING_DIR)) {
         app.use('/landing', express.static(LANDING_DIR, { maxAge: '1h' }));

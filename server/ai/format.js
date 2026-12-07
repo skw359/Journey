@@ -129,7 +129,6 @@ function civilInZone(date, timeZone) {
     }
 }
 
-/** Human name for a travel mode, for prose. */
 function modeLabel(mode) {
     const labels = {
         foot: 'on foot',

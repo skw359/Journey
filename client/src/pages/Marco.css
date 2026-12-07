@@ -1,12 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap');
 
-/* Marco (Journey AI) chat page — the Prelude Chat layout, on Journey's colors.
-
-   Every color below is derived from the app-level theme variables
-   (--bg-primary, --accent-primary, …), so the tab follows light/dark — and
-   any future re-theme in App.css — exactly like every other page. In-between
-   shades are mixed from those same variables. All tokens are scoped to
-   .marco-page; nothing leaks out. */
+/* Marco (Journey AI) chat page. Colors derive from the app-level theme
+   variables so it follows light/dark like every other page. All tokens are
+   scoped to .marco-page. */
 
 .marco-page {
   --bg: var(--bg-primary);
@@ -69,8 +65,6 @@
   outline: none;
 }
 
-/* ---------- shell ---------- */
-
 .marco-shell {
   height: 100%;
   min-height: 0;
@@ -86,8 +80,6 @@
   padding: 0 20px;
   box-sizing: border-box;
 }
-
-/* ---------- topbar ---------- */
 
 .marco-topbar {
   flex: none;
@@ -166,8 +158,6 @@
   border-color: var(--border);
 }
 
-/* ---------- transcript ---------- */
-
 .marco-stream {
   flex: 1 1 auto;
   min-height: 0;
@@ -230,8 +220,6 @@
   flex-direction: column;
   gap: 7px;
 }
-
-/* ---------- rendered reply ---------- */
 
 .marco-prose {
   display: flex;
@@ -304,14 +292,11 @@
   color: var(--muted);
 }
 
-/* ---- live generation: one bar plays thinking spinner, then caret ----
-
-   While Marco thinks, the bar spins in place — each revolution launches
-   fast, progressively brakes, and is nearly motionless as it reaches upright
-   (360° reads as 0°), so the next launch snaps off like a wound spring.
-   Marco.jsx runs the spin one revolution at a time: when the reply starts it
-   simply stops relaunching, the bar rests upright, and the same element
-   becomes the insertion caret that rides along inside the rendered markup. */
+/* Live generation: one bar plays the thinking spinner, then becomes the caret.
+   Each revolution launches fast, brakes, and is nearly still as it reaches
+   upright (360° reads as 0°), so the next launch snaps off like a wound spring.
+   Marco.jsx stops relaunching once the reply starts; the same element then
+   becomes the insertion caret inside the rendered markup. */
 
 .marco-caret {
   display: inline-block;
@@ -343,11 +328,8 @@
   to { transform: rotate(360deg); }
 }
 
-/* ---------- empty state: centered hero ----------
-
-   Before the first message there is no transcript — the greeting and the
-   composer sit together in the middle of the screen, chips beneath them.
-   Once a chat starts, the composer lives in the bottom dock instead. */
+/* Empty state: greeting and composer centered on screen, chips beneath.
+   Once a chat starts, the composer moves to the bottom dock. */
 
 .marco-hero {
   flex: 1 1 auto;
@@ -383,12 +365,10 @@
   color: var(--text);
 }
 
-/* Journey's map mark (public/logo-map.png). Masked rather than dropped in as
-   an <img> so it takes --accent in both themes, like every other color in this
-   file. Sized in em off the greeting's own type so it tracks the clamp with no
-   extra breakpoints: .76em lands it at about the cap height of Instrument
-   Serif, and the nudge lifts it off the line-box centre, which sits low
-   because of the descender space. Width is height x the art's 1.1034 aspect. */
+/* Journey's map mark (public/logo-map.png), masked so it takes --accent in both
+   themes. Sized in em off the greeting so it tracks the clamp: .76em is about
+   the cap height of Instrument Serif, and the nudge corrects for descender
+   space. Width is height times the art's 1.1034 aspect. */
 .marco-hero-logo {
   flex: none;
   width: .839em;
@@ -450,8 +430,6 @@
 
 /* An odd count leaves the last chip alone in its row — let it breathe. */
 .marco-chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
-
-/* ---------- composer ---------- */
 
 .marco-dock {
   flex: none;
@@ -555,8 +533,6 @@
   pointer-events: auto;
 }
 
-/* ---------- disabled ("Marco is asleep") ---------- */
-
 .marco-asleep-wrap {
   flex: 1 1 auto;
   min-height: 0;
@@ -611,8 +587,6 @@
 
 .marco-cta:hover { background: var(--accent-ink); }
 
-/* ---------- a11y helpers + motion ---------- */
-
 .marco-sr {
   position: absolute;
   width: 1px;
@@ -637,8 +611,6 @@
   .marco-jump { transition: none; }
   .marco-chips { transition: none; }
 }
-
-/* ---------- small screens ---------- */
 
 @media (max-width: 640px) {
   /* Longhand so the hero keeps its own vertical padding. */

@@ -9,10 +9,10 @@
  * Runs every case in ask-evals.json against an Ollama endpoint and scores the
  * tool call the model produces. A case may carry a `history` transcript
  * ({role, content} turns, ending on an assistant answer); those cases score
- * the conversation-memory rules — follow-ups resolving against earlier turns
- * exactly as the live pipeline sends them. Nothing here touches Postgres — this measures
- * only whether the model picks the right function with the right arguments,
- * which is the part that decides whether the feature is viable.
+ * the conversation-memory rules, with follow-ups resolving against earlier turns
+ * exactly as the live pipeline sends them. Nothing here touches Postgres: this
+ * measures only whether the model picks the right function with the right
+ * arguments, which is the part that decides whether the feature is viable.
  *
  * Flags:
  *   --model <tag>     model to test        (default $OLLAMA_MODEL)
@@ -33,8 +33,6 @@ const path = require('path');
 
 const { buildSystemPrompt } = require('../prompt');
 const { TOOLS, validateToolCall } = require('../tools');
-
-/* ----------------------------- args ----------------------------- */
 
 function parseArgs(argv) {
     const out = {
@@ -68,8 +66,6 @@ function printHelp() {
     console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].split('/**')[1].replace(/^ \* ?/gm, ''));
 }
 
-/* --------------------------- terminal --------------------------- */
-
 const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
 const c = {
     dim: (s) => (useColor ? `\x1b[2m${s}\x1b[0m` : s),
@@ -79,8 +75,6 @@ const c = {
     bold: (s) => (useColor ? `\x1b[1m${s}\x1b[0m` : s),
 };
 
-/* ---------------------------- ollama ---------------------------- */
-
 async function askModel({ url, model, system, question, history = [], temp, seed }) {
     const started = Date.now();
     const res = await fetch(`${url}/api/chat`, {
@@ -89,7 +83,7 @@ async function askModel({ url, model, system, question, history = [], temp, seed
         body: JSON.stringify({
             model,
             stream: false,
-            // Reasoning tokens add latency without helping a six-way choice.
+            // Reasoning tokens add latency without helping pick a function.
             think: false,
             messages: [
                 { role: 'system', content: system },
@@ -118,8 +112,6 @@ async function askModel({ url, model, system, question, history = [], temp, seed
         content: (data?.message?.content || '').trim(),
     };
 }
-
-/* ---------------------------- scoring --------------------------- */
 
 /** Compare one received call against one expectation. */
 function scoreAgainst(expected, received) {
@@ -183,8 +175,6 @@ function scoreCase(testCase, received) {
     }
     return best;
 }
-
-/* ----------------------------- main ----------------------------- */
 
 async function main() {
     const opts = parseArgs(process.argv);

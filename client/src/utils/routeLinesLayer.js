@@ -7,15 +7,11 @@ import { douglasPeucker } from 'ol/geom/flat/simplify';
 import { getUid } from 'ol/util';
 import { unByKey } from 'ol/Observable';
 
-// Draws every journey of a vector source on the GPU.
-//
-// OL's canvas renderer re-strokes every line in view as one huge path on each
-// frame of a pan or zoom, and over a dense area that takes the browser
-// 50-125 ms per frame. OL's own WebGL vector layer avoids that, but rebuilds
-// and re-uploads every line whenever the view stops moving, and draws every
-// point of every line however far out the map is zoomed. This layer uploads
-// each journey once, so moving the map only changes a few shader uniforms,
-// and keeps coarser copies of the lines to draw when zoomed out.
+// Draws every journey of a vector source on the GPU. OL's canvas renderer
+// re-strokes every visible line on each pan or zoom frame (50-125 ms in dense
+// areas), and OL's WebGL layer re-uploads everything whenever the view stops.
+// This layer uploads each journey once, so moving the map only changes a few
+// uniforms, and keeps coarser copies of the lines for zoomed-out views.
 
 // Map units per pixel at zoom 0 in Web Mercator.
 const RESOLUTION_Z0 = 156543.03392804097;

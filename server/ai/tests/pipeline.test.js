@@ -97,7 +97,7 @@ async function main() {
         check('exclude: exclusion resolved from exclude_* fields', [periods.exclude.start, periods.exclude.end], ['2026-08-17', '2026-08-23']);
     }
     {
-        // The full flow for the question that used to die as an invalid call:
+        // Full flow for a question combining a custom period, an exclusion and an average:
         // "exclduing August 17-23, how much do I usually drive per week,
         //  starting from July 6 to August 27?"
         const ollama = fakeOllama({
@@ -156,7 +156,7 @@ async function main() {
     }
     {
         // Omitted history still reaches the client as [], so a first question
-        // sends the exact request shape the feature always sent.
+        // sends an empty history.
         const ollama = fakeOllama({
             selection: { name: null, args: {}, callCount: 0, content: 'hello!' },
         });

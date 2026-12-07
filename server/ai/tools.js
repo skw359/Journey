@@ -333,14 +333,6 @@ const TOOL_NAMES = TOOLS.map((t) => t.function.name);
 const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.function.name, t]));
 
 /**
- * Validate a tool call against its schema before any SQL runs.
- *
- * Returns { ok: true, name, args } or { ok: false, code, message }. There is no
- * repair path and no second attempt at the model: an invalid call becomes a
- * canned capability message. Retrying a small model on a malformed call mostly
- * produces a differently malformed call while doubling latency.
- */
-/**
  * Small models sometimes emit a period-shaped argument as a nested OBJECT —
  * observed live from gemma at temperature 0, identically every time:
  *
@@ -391,6 +383,14 @@ function flattenPeriodObjects(tool, args) {
     return out;
 }
 
+/**
+ * Validate a tool call against its schema before any SQL runs.
+ *
+ * Returns { ok: true, name, args } or { ok: false, code, message }. There is no
+ * repair path and no second attempt at the model: an invalid call becomes a
+ * canned capability message. Retrying a small model on a malformed call mostly
+ * produces a differently malformed call while doubling latency.
+ */
 function validateToolCall(name, rawArgs) {
     const tool = TOOL_BY_NAME.get(name);
     if (!tool) {

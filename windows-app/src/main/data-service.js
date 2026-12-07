@@ -125,8 +125,6 @@ class DataService extends EventEmitter {
         }
     }
 
-    /* --------------------------- detail prefetch --------------------------- */
-
     startPrefetch() {
         this.abortPrefetch();
         const seq = ++this.prefetch.seq;
@@ -199,8 +197,6 @@ class DataService extends EventEmitter {
         this.prefetch.queue = [];
         this.prefetch.running = 0;
     }
-
-    /* ----------------------------- invalidation ---------------------------- */
 
     /**
      * React to a successful mutating request the renderer just made, keeping the store

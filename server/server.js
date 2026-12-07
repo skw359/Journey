@@ -252,7 +252,7 @@ async function startServer() {
     }
 }
 
-// Keep crashes as legible as the happy path.
+// Log unhandled rejections through the same logger as everything else.
 process.on('unhandledRejection', (reason) => {
     log.error('unhandled promise rejection', reason instanceof Error ? reason : new Error(String(reason)));
 });

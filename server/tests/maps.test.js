@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 
-// ── Oracles: straightforward full scans of every point ──
+// Oracles: straightforward full scans of every point.
 
 function legacyDownsample(coords, max) {
     if (max <= 0 || coords.length <= max) return coords;

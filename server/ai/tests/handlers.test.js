@@ -380,7 +380,7 @@ async function main() {
         // Supporting context is computed server-side: the repeat/new split,
         // both totals, and the busiest debut day (tie broken to the earlier day).
         const q = fakeQuery([
-            [   // period rows, in start_time order as the query now guarantees
+            [   // period rows, in start_time order as the query returns them
                 { arr: ['Leesburg', 'Belmont'], civil: '2026-08-25' },
                 { arr: ['Leesburg', 'Ashburn'], civil: '2026-08-26' },
                 { arr: ['Lansdowne', 'Broadlands'], civil: '2026-08-27' },

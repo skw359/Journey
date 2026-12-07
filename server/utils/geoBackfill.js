@@ -4,9 +4,8 @@ const { visibleSql } = require('./visibility');
 const { computeCitiesPassed, computePlacesPassed } = require('./passedThrough');
 const log = require('./logger');
 
-// Fun Stats "Compute Cities/Places" runs here, independent of any browser tab. A row in
-// geo_backfill_jobs marks a requested run, so a server restart resumes it; the work left
-// is whatever routes still have a NULL column, so nothing else needs saving.
+// Fun Stats "Compute Cities/Places" runs here, independent of any browser tab. A geo_backfill_jobs
+// row marks a requested run so a restart resumes it; the remaining work is the routes with a NULL column.
 const KINDS = {
     cities: { column: 'cities_passed', compute: computeCitiesPassed },
     places: { column: 'places_passed', compute: computePlacesPassed },

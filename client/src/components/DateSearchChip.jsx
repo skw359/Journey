@@ -1,10 +1,7 @@
 import { CalendarSearch } from 'lucide-react';
 import './DateSearchChip.css';
 
-/**
- * Shown in the sidebar when the search box was read as a date rather than a
- * name, so it is obvious which journeys are being matched and why.
- */
+/** Shown in the sidebar when the search was read as a date rather than a name. */
 export default function DateSearchChip({ dateWindow, count }) {
   if (!dateWindow) return null;
 

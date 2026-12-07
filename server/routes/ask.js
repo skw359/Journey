@@ -226,8 +226,7 @@ router.post('/', async (req, res) => {
             }
         );
 
-        // One line per question so tool routing is visible in the console —
-        // "which tool did the model actually pick?" should never be a mystery.
+        // One line per question, so the tool the model picked shows up in the console.
         log.info(`answered · tool=${result.tool || 'none'} · args=${JSON.stringify(result.args || {})} · ${result.phrasing}${history.length ? ` · history=${history.length}` : ''}`);
 
         const payload = {

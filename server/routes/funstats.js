@@ -381,7 +381,6 @@ async function computeFunStats(db, now, timeZone) {
     let newTerritoryJourneyCount = 0;
     const routePairKeys = [];
 
-    // For most repeated route
     const routePairCounts = {};
 
     let northernmost = null, southernmost = null, easternmost = null, westernmost = null;
@@ -1273,7 +1272,6 @@ async function computeFunStats(db, now, timeZone) {
         firstJourney: firstJourney ? { date: firstJourney.date, name: firstJourney.name, startTime: firstJourney.start_time?.toISOString() || null } : null,
         lastJourney: lastJourney ? { date: lastJourney.date, name: lastJourney.name, startTime: lastJourney.start_time?.toISOString() || null } : null,
         totalDataPoints: totalPoints,
-        // New stats
         statesVisited,
         citiesPassed: [...allCities].sort(),
         uniquePlaces: [...allPlaces].sort(),

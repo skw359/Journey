@@ -1,8 +1,5 @@
-// Draws the vector basemap off the main thread. The page posts the view of
-// each map frame; this renders it with the same OpenLayers layer the page
-// would use, into an OffscreenCanvas, and posts the result back as a bitmap.
-// Label placement, tile decoding and tile drawing all happen here instead of
-// blocking the page.
+// Draws the vector basemap off the main thread: the page posts each map frame's
+// view, and this renders it with the same OpenLayers layer into an OffscreenCanvas.
 import TileQueue, { getTilePriority } from 'ol/TileQueue';
 import ViewHint from 'ol/ViewHint';
 import { inView } from 'ol/layer/Layer';

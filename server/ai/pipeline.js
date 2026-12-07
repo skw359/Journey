@@ -142,7 +142,7 @@ async function ask(input, deps) {
         return { ...result, timing, model };
     };
 
-    // ---- Round 1: tool selection --------------------------------------
+    // Round 1: tool selection.
     emit({ type: 'stage', stage: 'selecting' });
     const system = buildSystemPrompt({ timeZone, now, units });
     const t0 = Date.now();
@@ -159,7 +159,7 @@ async function ask(input, deps) {
     }
     timing.select_ms = Date.now() - t0;
 
-    // ---- No tool: identity, greeting, or out-of-scope ------------------
+    // No tool: identity, greeting, or out-of-scope.
     if (!selection.name) {
         const text = trimPassthrough(selection.content);
         if (text) {
@@ -180,7 +180,7 @@ async function ask(input, deps) {
         log.warn(`model emitted ${selection.callCount} tool calls · using the first`);
     }
 
-    // ---- Validate — no retry, no repair --------------------------------
+    // Validate: no retry, no repair.
     const validated = validateToolCall(selection.name, selection.args);
     if (!validated.ok) {
         log.warn(`invalid tool call · ${validated.code} · ${validated.message}`);
@@ -191,7 +191,7 @@ async function ask(input, deps) {
         });
     }
 
-    // ---- Resolve periods + run the handler -----------------------------
+    // Resolve periods, then run the handler.
     let periods;
     try {
         periods = resolveArgPeriods(validated.args, { timeZone, now });
@@ -218,7 +218,7 @@ async function ask(input, deps) {
         field, token: p.token, start: p.start, end: p.end, label: p.label,
     }));
 
-    // ---- Round 2: phrase it as Marco -----------------------------------
+    // Round 2: phrase it as Marco.
     const answerSystem = buildAnswerPrompt({ units });
     const answerUser = [
         `The user asked: "${question}"`,

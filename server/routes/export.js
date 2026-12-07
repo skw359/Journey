@@ -91,8 +91,7 @@ router.get(/^\/journeys\/([^/]+)\.(gpx|geojson)$/, async (req, res) => {
     }
 });
 
-// GET /database — the original raw dump (a JSON array of journeys), now streamed so it
-// works at any size.
+// GET /database — raw dump of every journey as a JSON array, streamed so it works at any size.
 async function legacyDatabaseDump(req, res) {
     const done = beginExport();
     if (!done) return exportsBusy(res);

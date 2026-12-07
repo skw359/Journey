@@ -2,9 +2,7 @@
 
 /**
  * Forwards journey://app/<api path> requests to the real Journey server through
- * Chromium's network stack (net.fetch) with the session cookie jar, streaming bodies in
- * both directions. Marco's Server-Sent Events, multipart photo uploads and 50 MB files
- * all pass through untouched.
+ * Chromium's network stack with the session cookie jar, streaming bodies both ways.
  */
 
 const { net } = require('electron');
@@ -143,9 +141,8 @@ class Proxy extends EventEmitter {
 }
 
 /**
- * Pipe an upstream body through a stream we control, so a renderer-side abort (e.g.
- * Marco's Stop button) cancels the upstream request too and the server can stop
- * generating.
+ * Pipe an upstream body through a stream we control, so a renderer-side abort also
+ * cancels the upstream request and the server can stop generating.
  */
 function passthrough(source, onDone, onCancel) {
     const reader = source.getReader();

@@ -202,7 +202,7 @@ const GLOBAL_MIGRATIONS = [
     },
   },
   {
-    // The runtime DB switch is gone; DATABASE_URL is the only source.
+    // Drops the db_* rows left by the old runtime database switch; DATABASE_URL is the only source.
     name: '2026-10-29-drop-runtime-database-settings',
     async up(db) {
       await db.query("DELETE FROM app_config WHERE key IN ('db_host', 'db_port', 'db_name', 'db_user', 'db_password')");

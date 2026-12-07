@@ -48,9 +48,9 @@ async function findOwnedPhoto(userId, filename) {
 const THUMB_PREFIX_SIZES = { thumb: 'gallery', 'thumb-480': 'card' };
 
 // GET /photos/thumb[-480]/<filename>. Registered before the full-size route,
-// which would otherwise match it, and kept as its own path (not a query
-// string) so caches keyed by path, like the Windows app's photo cache, keep
-// each size apart.
+// which would otherwise match it. The size stays in the path, not a query
+// string, so path-keyed caches (like the Windows app's photo cache) keep each
+// size apart.
 router.get(/^\/photos\/(thumb|thumb-480)\/(.+)$/, requireAuth, async (req, res) => {
     try {
         const photoPath = await findOwnedPhoto(req.userId, req.params[1]);

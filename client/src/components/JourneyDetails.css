@@ -1,5 +1,4 @@
-/* The gallery was sized for the old 780px sheet; on a full page let it fill
-   the width with more, smaller tiles. */
+/* Full-page layout: the gallery fills the width with more, smaller tiles. */
 .journey-details .photos-section {
   margin-top: 12px;
   padding-top: 28px;

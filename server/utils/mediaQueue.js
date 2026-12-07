@@ -10,10 +10,8 @@ const video = require('./video');
 const log = require('./logger').scope('media');
 
 // Uploads that need converting (videos, HEIC photos) are stored as-is with status 'processing',
-// then converted here. One ffmpeg at a time keeps the rest of the server responsive; photos take
-// seconds, so they run alongside it rather than queueing behind a long video.
-// In-progress output goes to the OS temp dir rather than photos/ or uploads/, so file sync
-// never picks up half-written files.
+// then converted here. One ffmpeg at a time keeps the server responsive; photos run alongside a
+// long video. Output goes to the OS temp dir so file sync never sees half-written files.
 const TEMP_DIR = path.join(os.tmpdir(), 'journey-media');
 const CONCURRENCY = { video: 1, photo: 2 };
 const STORAGE_RETRY_MS = 60_000;

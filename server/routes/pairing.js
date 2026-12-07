@@ -48,7 +48,7 @@ router.get('/tokens', async (req, res) => {
 router.post('/tokens', async (req, res) => {
   try {
     const id = `pt-${crypto.randomBytes(8).toString('hex')}`;
-    const token = crypto.randomBytes(32).toString('hex'); // 64-char hex
+    const token = crypto.randomBytes(32).toString('hex');
     const rawLabel = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
     const label = rawLabel.slice(0, 60) || 'iPhone';
 
@@ -90,7 +90,7 @@ router.delete('/tokens/:id', async (req, res) => {
   }
 });
 
-// Removed: tokens can't be shown again. The pairing page creates a new one instead.
+// Tokens are only shown at creation and can't be re-displayed; the pairing page creates a new one.
 router.get('/qr-data', (req, res) => {
   res.status(410).json({ error: 'Reload the pairing page to get a new pairing code' });
 });

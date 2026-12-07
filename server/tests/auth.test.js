@@ -93,7 +93,7 @@ test('accounts, admin settings and tokens', { skip: h.skipReason() }, async (t) 
         const { rows } = await pool.query("SELECT key FROM app_config WHERE key LIKE 'weather_%' OR key LIKE 'marco_%' OR key = 'flightaware_api_key'");
         assert.equal(rows.length, 0, 'nothing was saved');
 
-        // The runtime database switch and connection probe no longer exist.
+        // Switching the database at runtime is not offered.
         assert.equal((await admin.put('/api/settings/database', { json: { host: '127.0.0.1', database: 'x', username: 'x' } })).status, 404);
         assert.equal((await admin.post('/api/settings/database/test', { json: { host: '127.0.0.1', port: 22, database: 'x', username: 'x' } })).status, 404);
         const db = await admin.get('/api/settings/database');
