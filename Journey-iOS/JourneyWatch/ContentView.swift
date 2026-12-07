@@ -3,8 +3,8 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var recorder = JourneyRecorder()
-    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
+    let recorder: JourneyRecorder
+    @AppStorage(JourneyRecorder.hasSeenWelcomeKey) private var hasSeenWelcome = false
 
     var body: some View {
         @Bindable var recorder = recorder

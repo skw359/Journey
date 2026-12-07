@@ -17,6 +17,7 @@ final class JourneyRecorder: NSObject {
     private static let placeLookupInterval: TimeInterval = 60
     private static let usableFixAccuracy: CLLocationAccuracy = 500
     static let autoEndKey = "autoEndWhenStill"
+    static let hasSeenWelcomeKey = "hasSeenWelcome"
 
     private(set) var isRecording = false
     private(set) var isPaused = false
@@ -41,6 +42,7 @@ final class JourneyRecorder: NSObject {
 
     var hasUsableFix: Bool { accuracy.map { $0 <= Self.usableFixAccuracy } ?? false }
     private var endsWhenStill: Bool { UserDefaults.standard.object(forKey: Self.autoEndKey) as? Bool ?? true }
+    var locationAuthorization: CLAuthorizationStatus { manager.authorizationStatus }
 
     private let manager = CLLocationManager()
     private let workout = WorkoutSession()
@@ -69,6 +71,8 @@ final class JourneyRecorder: NSObject {
 
     func start() {
         guard !isRecording else { return }
+        // Siri can start a trip while the last one's summary is still showing.
+        finishedTrip = nil
         progress = TripProgress()
         routeLog = RouteLog()
         route = RouteTrack()
