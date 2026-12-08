@@ -11,7 +11,7 @@ struct JourneyWatchApp: App {
         PhoneLink.shared.activate()
         let recorder = JourneyRecorder()
         _recorder = State(initialValue: recorder)
-        // The Start and Stop Journey intents get JourneyRecorder through @Dependency, so the instance
+        // The Siri intents get JourneyRecorder through @Dependency, so the instance
         // added here must be the one the views use.
         AppDependencyManager.shared.add(dependency: recorder)
     }

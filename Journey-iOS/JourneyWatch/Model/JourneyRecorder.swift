@@ -169,9 +169,13 @@ final class JourneyRecorder: NSObject {
         self.routeLog = nil
     }
 
+    /// Meters per second over the time spent moving, so stops don't drag it down.
+    var averageSpeed: CLLocationSpeed {
+        progress.movingTime > 0 ? distance / progress.movingTime : 0
+    }
+
     private func makeTrip() -> Trip {
-        let averageSpeed = progress.movingTime > 0 ? distance / progress.movingTime : 0
-        return Trip(miles: distance / Units.metersPerMile,
+        Trip(miles: distance / Units.metersPerMile,
                     topSpeed: progress.topSpeed,
                     averageSpeed: averageSpeed * Units.mphPerMetersPerSecond,
                     duration: activeTime(),

@@ -1,5 +1,5 @@
 // Siri and Shortcuts actions that start and end a journey on the watch, the same way the Record
-// and End buttons do. The iPhone app has its own copies.
+// and End buttons do, and say how the recording trip is going. The iPhone app has its own copies.
 
 import AppIntents
 import CoreLocation
@@ -79,6 +79,59 @@ struct StopJourneyIntent: AppIntent {
     }
 }
 
+struct JourneyStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Journey Status"
+    static let description = IntentDescription(
+        "Says how far the trip recording on your watch has gone, how long it has been recording and its average speed.",
+        categoryName: "Recording"
+    )
+
+    /// Below this the average speed is mostly GPS noise, so Siri leaves it out.
+    static let minMetersForAverage: CLLocationDistance = 160
+
+    @Dependency private var recorder: JourneyRecorder
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard recorder.isRecording, !recorder.isProcessing else {
+            return .result(dialog: "No journey is recording.")
+        }
+        let status = Self.spokenStatus(
+            meters: recorder.distance,
+            seconds: recorder.activeTime(),
+            averageSpeed: recorder.averageSpeed,
+            isPaused: recorder.isPaused,
+            place: recorder.place.name
+        )
+        return .result(dialog: "\(status)")
+    }
+
+    /// "You've gone 3.2 miles in 24 minutes, 10 seconds, averaging 8 miles per hour. You're near
+    /// Austin, TX." The watch shows miles, and its average leaves out time spent stopped.
+    static func spokenStatus(
+        meters: CLLocationDistance,
+        seconds: TimeInterval,
+        averageSpeed: CLLocationSpeed,
+        isPaused: Bool,
+        place: String
+    ) -> String {
+        var sentences: [String] = []
+        if isPaused { sentences.append("Your journey is paused.") }
+
+        let summary = StopJourneyIntent.spokenSummary(meters: meters, seconds: seconds)
+        if meters >= minMetersForAverage, averageSpeed > 0 {
+            let speed = Measurement(value: averageSpeed * Units.mphPerMetersPerSecond, unit: UnitSpeed.milesPerHour)
+                .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+            sentences.append("You've gone \(summary), averaging \(speed).")
+        } else {
+            sentences.append("You've gone \(summary).")
+        }
+
+        if !place.isEmpty { sentences.append("You're near \(place).") }
+        return sentences.joined(separator: " ")
+    }
+}
+
 enum WatchJourneyError: Error, CustomLocalizedStringResourceConvertible {
     case notSetUp
     case locationDenied
@@ -127,6 +180,20 @@ struct JourneyWatchShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Stop Journey",
             systemImageName: "stop.circle.fill"
+        )
+        AppShortcut(
+            intent: JourneyStatusIntent(),
+            phrases: [
+                "How far have I gone in \(.applicationName)",
+                "How far have I gone on my \(.applicationName)",
+                "How's my \(.applicationName) going",
+                "How's my \(.applicationName)",
+                "Check my \(.applicationName)",
+                "\(.applicationName) status",
+                "How long have I been on my \(.applicationName)"
+            ],
+            shortTitle: "Journey Status",
+            systemImageName: "gauge.with.needle"
         )
     }
 }

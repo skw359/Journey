@@ -36,6 +36,20 @@ struct JourneyShortcuts: AppShortcutsProvider {
             shortTitle: "Stop Journey",
             systemImageName: "stop.circle.fill"
         )
+        AppShortcut(
+            intent: JourneyStatusIntent(),
+            phrases: [
+                "How far have I gone in \(.applicationName)",
+                "How far have I gone on my \(.applicationName)",
+                "How's my \(.applicationName) going",
+                "How's my \(.applicationName)",
+                "Check my \(.applicationName)",
+                "\(.applicationName) status",
+                "How long have I been on my \(.applicationName)"
+            ],
+            shortTitle: "Journey Status",
+            systemImageName: "gauge.with.needle"
+        )
     }
 
     static let shortcutTileColor: ShortcutTileColor = .lime
