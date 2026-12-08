@@ -14,7 +14,7 @@ final class JourneyLibrary {
         if journeys.isEmpty { isLoading = true }
         if errorMessage != nil { errorMessage = nil }
         do {
-            let fetched = try await APIService.shared.fetchJourneys()
+            let fetched = try await JourneyCatalog.shared.journeys(maxAge: 0)
             if fetched != journeys { journeys = fetched }
         } catch {
             if !Task.isCancelled {
@@ -30,6 +30,8 @@ struct JourneysScreen: View {
     let library: JourneyLibrary
     var searchText: Binding<String>?
     var journeyToReveal: Binding<Date?> = .constant(nil)
+    /// A journey Siri, Shortcuts or Spotlight asked to open.
+    var journeyIDToOpen: Binding<String?> = .constant(nil)
 
     @State private var presentedJourney: JourneySummary?
     @State private var focus = JourneyFocus()
@@ -125,6 +127,10 @@ struct JourneysScreen: View {
         }
         .task {
             await refresh()
+        }
+        .onChange(of: journeyIDToOpen.wrappedValue) { _, id in
+            guard id != nil else { return }
+            Task { await openRequestedJourney() }
         }
     }
 
@@ -275,6 +281,20 @@ struct JourneysScreen: View {
             detailStore.markAllStale()
         }
         revealRequestedJourney()
+        await openRequestedJourney()
+    }
+
+    private func openRequestedJourney() async {
+        guard let id = journeyIDToOpen.wrappedValue else { return }
+        journeyIDToOpen.wrappedValue = nil
+        if !library.journeys.contains(where: { $0.id == id }) {
+            await library.load()
+        }
+        // Gone since it was asked for (deleted on the web, say): the list stays as it is.
+        guard let journey = library.journeys.first(where: { $0.id == id }) else { return }
+        library.selectedFilter = .all
+        focus.journeyID = journey.id
+        presentedJourney = journey
     }
 
     private func revealRequestedJourney() {

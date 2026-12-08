@@ -136,6 +136,10 @@ enum WatchJourneyError: Error, CustomLocalizedStringResourceConvertible {
     case notSetUp
     case locationDenied
     case noGPS
+    case phoneUnreachable
+    case phoneNeedsUpdate
+    /// The iPhone's own explanation, such as the server being offline.
+    case phone(String)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -145,12 +149,19 @@ enum WatchJourneyError: Error, CustomLocalizedStringResourceConvertible {
             "Journey can't record without location access. Turn on Location for Journey in the Watch app on your iPhone."
         case .noGPS:
             "Journey is still searching for GPS. Try again in a moment, outdoors."
+        case .phoneUnreachable:
+            "Your iPhone isn't reachable. Keep it nearby with Bluetooth on, then try again."
+        case .phoneNeedsUpdate:
+            "Update Journey on your iPhone to use this from your watch."
+        case .phone(let message):
+            "\(message)"
         }
     }
 }
 
 struct JourneyWatchShortcuts: AppShortcutsProvider {
-    // The same phrases as the iPhone app, so either device answers the same words.
+    // The same phrases as the iPhone app, so either device answers the same words. Searching,
+    // opening and browsing journeys stay on the iPhone.
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: StartJourneyIntent(),
@@ -158,6 +169,7 @@ struct JourneyWatchShortcuts: AppShortcutsProvider {
                 "Start \(.applicationName)",
                 "Start a \(.applicationName)",
                 "Start a journey in \(.applicationName)",
+                "Start a trip in \(.applicationName)",
                 "Start a journey with \(.applicationName)",
                 "Start a new \(.applicationName)",
                 "Start recording in \(.applicationName)",
@@ -173,6 +185,7 @@ struct JourneyWatchShortcuts: AppShortcutsProvider {
                 "Stop my \(.applicationName)",
                 "Stop the \(.applicationName)",
                 "Stop the journey in \(.applicationName)",
+                "Stop my trip in \(.applicationName)",
                 "End my \(.applicationName)",
                 "End the \(.applicationName)",
                 "Stop recording in \(.applicationName)",
@@ -189,11 +202,63 @@ struct JourneyWatchShortcuts: AppShortcutsProvider {
                 "How's my \(.applicationName) going",
                 "How's my \(.applicationName)",
                 "Check my \(.applicationName)",
+                "Check my recording in \(.applicationName)",
                 "\(.applicationName) status",
                 "How long have I been on my \(.applicationName)"
             ],
             shortTitle: "Journey Status",
             systemImageName: "gauge.with.needle"
+        )
+        AppShortcut(
+            intent: GetLastJourneyIntent(),
+            phrases: [
+                "Summarize my last trip in \(.applicationName)",
+                "Summarize my last \(.applicationName)",
+                "Tell me about my last \(.applicationName)",
+                "Tell me about my last trip in \(.applicationName)",
+                "How was my last \(.applicationName)",
+                "How far was my last \(.applicationName)",
+                "How long was my last \(.applicationName)"
+            ],
+            shortTitle: "Last Journey",
+            systemImageName: "text.bubble"
+        )
+        AppShortcut(
+            intent: RenameLastJourneyIntent(),
+            phrases: [
+                "Rename my last trip in \(.applicationName)",
+                "Rename my last \(.applicationName)",
+                "Name my last trip in \(.applicationName)",
+                "Name my last \(.applicationName)"
+            ],
+            shortTitle: "Rename Last Journey",
+            systemImageName: "pencil"
+        )
+        AppShortcut(
+            intent: SetLastJourneyTravelModeIntent(),
+            phrases: [
+                "Mark my last trip as \(\.$mode) in \(.applicationName)",
+                "Mark my last \(.applicationName) as \(\.$mode)",
+                "Set my last trip to \(\.$mode) in \(.applicationName)",
+                "Change my last \(.applicationName) to \(\.$mode)",
+                "Change the travel mode of my last \(.applicationName)",
+                "Change the travel mode of my last trip in \(.applicationName)"
+            ],
+            shortTitle: "Set Travel Mode",
+            systemImageName: "car.fill"
+        )
+        AppShortcut(
+            intent: JourneyStatisticsIntent(),
+            phrases: [
+                "Show my travel stats in \(.applicationName)",
+                "Get my \(.applicationName) stats",
+                "How far have I traveled \(\.$period) in \(.applicationName)",
+                "How many trips have I taken \(\.$period) in \(.applicationName)",
+                "Show my \(.applicationName) stats for \(\.$period)",
+                "Show my travel stats for \(\.$period) in \(.applicationName)"
+            ],
+            shortTitle: "Travel Statistics",
+            systemImageName: "chart.bar.fill"
         )
     }
 }

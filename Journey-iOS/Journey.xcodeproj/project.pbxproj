@@ -95,6 +95,11 @@
 			path = JourneyTests;
 			sourceTree = "<group>";
 		};
+		EE000101EEEE010100000001 /* JourneyIntentsShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = JourneyIntentsShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -136,6 +141,7 @@
 			children = (
 				1B23C5172F7B62B30076BC81 /* Journey */,
 				CC000101CCCC010100000001 /* JourneyShared */,
+				EE000101EEEE010100000001 /* JourneyIntentsShared */,
 				CC000102CCCC010200000001 /* JourneyLiveActivityExtension */,
 				BB000012BBBB001200000001 /* JourneyWatch */,
 				DD000012DDDD001200000001 /* JourneyTests */,
@@ -176,6 +182,7 @@
 			fileSystemSynchronizedGroups = (
 				1B23C5172F7B62B30076BC81 /* Journey */,
 				CC000101CCCC010100000001 /* JourneyShared */,
+				EE000101EEEE010100000001 /* JourneyIntentsShared */,
 			);
 			name = Journey;
 			packageProductDependencies = (
@@ -199,6 +206,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				BB000012BBBB001200000001 /* JourneyWatch */,
+				EE000101EEEE010100000001 /* JourneyIntentsShared */,
 			);
 			name = "Journey Watch App";
 			packageProductDependencies = (

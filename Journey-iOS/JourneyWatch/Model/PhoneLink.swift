@@ -47,6 +47,27 @@ final class PhoneLink: NSObject {
         for file in RouteLog.leftovers() { transfer(file) }
     }
 
+    /// Asks the iPhone about saved journeys and waits for its answer. Throws when the iPhone
+    /// can't be reached or doesn't answer, so nothing is reported as done unless it was.
+    func ask(_ request: WatchJourneyRequest) async throws -> WatchJourneyReply {
+        guard session.activationState == .activated, session.isReachable else {
+            throw WatchJourneyError.phoneUnreachable
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            session.sendMessage(request.message, replyHandler: { @Sendable [weak self] message in
+                self?.markSeen()
+                if let reply = WatchJourneyReply(message: message) {
+                    continuation.resume(returning: reply)
+                } else {
+                    // An iPhone app from before this feature answers with an empty reply.
+                    continuation.resume(throwing: WatchJourneyError.phoneNeedsUpdate)
+                }
+            }, errorHandler: { @Sendable _ in
+                continuation.resume(throwing: WatchJourneyError.phoneUnreachable)
+            })
+        }
+    }
+
     private func send(_ message: [String: Any]) {
         guard session.isReachable else { return }
         session.sendMessage(message, replyHandler: { @Sendable [weak self] _ in

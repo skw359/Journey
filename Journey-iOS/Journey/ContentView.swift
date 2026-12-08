@@ -1,5 +1,6 @@
 // Root view: the welcome screen until the app is paired, then the tab bar.
 
+import CoreSpotlight
 import SwiftUI
 
 private enum AppTab: Hashable {
@@ -17,6 +18,7 @@ struct ContentView: View {
 
     @Environment(PairingManager.self) private var pairingManager
     @Environment(LocationService.self) private var locationService
+    @Environment(JourneyNavigator.self) private var navigator
     @State private var selectedTab = AppTab.record
     @State private var currentRoot: RootScreen = ServerPairing.stored == nil ? .welcome : .home
     @State private var rootOpacity = 1.0
@@ -25,6 +27,7 @@ struct ContentView: View {
     @State private var library = JourneyLibrary()
     @State private var searchText = ""
     @State private var journeyToReveal: Date?
+    @State private var journeyIDToOpen: String?
     @State private var showUploads = false
 
     private let welcomeFadeDuration = 0.25
@@ -49,6 +52,19 @@ struct ContentView: View {
         }
         .task(id: pairingManager.serverURL) {
             library.detailStore.resumeInterruptedUploads()
+        }
+        .onChange(of: navigator.pending, initial: true) {
+            openRequestedJourney()
+        }
+        .onChange(of: JourneyCatalog.shared.revision) {
+            // Siri, Shortcuts or the watch changed a journey.
+            Task { await library.load() }
+        }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                  let account = JourneyAccount.current,
+                  let id = JourneySpotlight.journeyID(fromUniqueIdentifier: identifier, account: account) else { return }
+            navigator.open(journeyID: id)
         }
         .onDisappear {
             rootTransitionTask?.cancel()
@@ -84,7 +100,12 @@ struct ContentView: View {
             }
 
             Tab("Journeys", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath.fill", value: AppTab.journeys) {
-                JourneysScreen(title: "Journeys", library: library, journeyToReveal: $journeyToReveal)
+                JourneysScreen(
+                    title: "Journeys",
+                    library: library,
+                    journeyToReveal: $journeyToReveal,
+                    journeyIDToOpen: $journeyIDToOpen
+                )
             }
 
             Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) {
@@ -102,6 +123,12 @@ struct ContentView: View {
                 selectedTab = .record
             }
         }
+    }
+
+    private func openRequestedJourney() {
+        guard currentRoot == .home, let id = navigator.take() else { return }
+        journeyIDToOpen = id
+        selectedTab = .journeys
     }
 
     private func handlePairingChange(_ isPaired: Bool) {

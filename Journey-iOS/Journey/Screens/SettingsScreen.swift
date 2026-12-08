@@ -9,6 +9,7 @@ struct SettingsScreen: View {
     @AppStorage(AppConstants.autoSegmentKey) private var autoSegmentJourneys = false
     @AppStorage(AppConstants.appearanceKey) private var appearance = "dark"
     @AppStorage(AppConstants.useMetricUnitsKey) private var useMetricUnits = false
+    @AppStorage(JourneySpotlight.enabledKey) private var showInSpotlight = false
 
     @State private var showQRScanner = false
     @State private var showDisconnectAlert = false
@@ -58,6 +59,7 @@ struct SettingsScreen: View {
                                 VStack(spacing: 24) {
                                     recordingSection
                                     unitsSection
+                                    searchSection
                                 }
                                 .frame(maxWidth: .infinity)
                             }
@@ -65,6 +67,7 @@ struct SettingsScreen: View {
                             profileSection
                             recordingSection
                             unitsSection
+                            searchSection
                             pairingSection
                             uploadsSection
                         }
@@ -161,6 +164,30 @@ struct SettingsScreen: View {
                     detail: useMetricUnits ? "Showing km, km/h, m, and m/s\u{00B2}." : "Showing mi, mph, ft, and ft/s\u{00B2}.",
                     isOn: $useMetricUnits
                 )
+            }
+        }
+    }
+
+    private var searchSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsSectionHeader(title: "Search")
+
+            SettingsSection {
+                SettingsToggle(
+                    icon: "magnifyingglass",
+                    iconColor: AppConstants.journeyGreen,
+                    label: "Show journeys in iPhone search",
+                    detail: "Journey names, cities passed, dates, distances and travel modes appear in Spotlight. Routes, coordinates and places are never included.",
+                    isOn: $showInSpotlight
+                )
+            }
+        }
+        .onChange(of: showInSpotlight) { _, isOn in
+            if isOn {
+                // A fresh list fills the index (JourneyCatalog hands it to JourneySpotlight).
+                Task { _ = try? await JourneyCatalog.shared.journeys(maxAge: 0) }
+            } else {
+                JourneySpotlight.shared.removeAll()
             }
         }
     }
