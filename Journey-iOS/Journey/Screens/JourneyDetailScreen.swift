@@ -202,11 +202,10 @@ struct JourneyDetailScreen: View {
     }
 
     private func rename(_ id: String, to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard (try? JourneyName.validated(name)) != nil else { return }
         Task {
             do {
-                try await APIService.shared.renameJourney(id: id, newName: trimmed)
+                try await JourneyCatalog.shared.rename(id, to: name, announce: false)
                 await store.load(id, force: true)
                 onJourneyRenamed?()
             } catch {

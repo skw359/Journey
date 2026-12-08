@@ -8,6 +8,7 @@ struct JourneyApp: App {
     @State private var locationService: LocationService
     @State private var uploadManager: UploadManager
     @State private var journeyFinisher: JourneyFinisher
+    @State private var navigator: JourneyNavigator
     private let connectivityManager: PhoneConnectivityManager
 
     init() {
@@ -18,10 +19,14 @@ struct JourneyApp: App {
         _uploadManager = State(initialValue: uploadManager)
         let journeyFinisher = JourneyFinisher(locationService: locationService, uploadManager: uploadManager)
         _journeyFinisher = State(initialValue: journeyFinisher)
-        // Siri can launch the app straight into the Start and Stop Journey intents, so they must
-        // find these same instances.
+        // Siri can launch the app straight into its intents, so they must find these same
+        // instances.
         AppDependencyManager.shared.add(dependency: locationService)
         AppDependencyManager.shared.add(dependency: journeyFinisher)
+        AppDependencyManager.shared.add(dependency: uploadManager)
+        let navigator = JourneyNavigator()
+        _navigator = State(initialValue: navigator)
+        AppDependencyManager.shared.add(dependency: navigator)
         connectivityManager = PhoneConnectivityManager(uploadManager: uploadManager)
 
         if let navFont = UIFont(name: "Montserrat-Regular", size: 17),
@@ -39,6 +44,7 @@ struct JourneyApp: App {
                 .environment(locationService)
                 .environment(uploadManager)
                 .environment(journeyFinisher)
+                .environment(navigator)
                 .onAppear {
                     VideoUploadQueue.shared.removeOrphans()
                     // Nothing is recording at launch, so leftover CSVs are interrupted trips; header-only ones are discarded.

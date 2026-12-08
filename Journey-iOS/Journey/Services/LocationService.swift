@@ -24,6 +24,13 @@ final class LocationService: NSObject {
     var gpsConnected = false
 
     var distanceMiles: Double { distanceMeters / 1609.344 }
+
+    /// Seconds since recording began, read from the clock. `totalSeconds` comes from a timer that
+    /// doesn't run while the app is suspended, so it can be stale when Siri asks.
+    var elapsedSeconds: Int {
+        guard isRecording, let recordingStartTime else { return 0 }
+        return max(Int(Date().timeIntervalSince(recordingStartTime)), 0)
+    }
     var currentSpeedMph: Double { max(currentSpeedMps * 2.23694, 0) }
 
     private let locationManager = CLLocationManager()

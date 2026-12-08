@@ -44,7 +44,16 @@ extension PhoneConnectivityManager: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
-        replyHandler([:])
+        guard let request = WatchJourneyRequest(message: message) else {
+            replyHandler([:])
+            return
+        }
+        // WatchConnectivity calls the reply handler from any thread, and only once.
+        nonisolated(unsafe) let reply = replyHandler
+        Task { @MainActor in
+            let handler = WatchJourneyRequestHandler(hasPendingTrips: { [uploadManager] in uploadManager.hasPendingTrips })
+            reply(await handler.reply(to: request).message)
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {}

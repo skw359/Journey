@@ -50,6 +50,7 @@ final class PairingManager {
 
         // An unreachable server may only be out of range for now, so the pairing is kept.
         pairing.save()
+        Self.forgetAccountData()
         await MainActor.run {
             self.isPaired = true
             self.serverURL = pairing.baseURL
@@ -60,9 +61,16 @@ final class PairingManager {
 
     func disconnect() {
         ServerPairing.clear()
+        Self.forgetAccountData()
         isPaired = false
         serverURL = nil
         isServerReachable = false
+    }
+
+    /// Drops what Siri, Shortcuts and Spotlight know about the previous account.
+    private static func forgetAccountData() {
+        JourneyCatalog.shared.reset()
+        JourneySpotlight.shared.removeAll()
     }
 
     func checkServerReachability() async {
