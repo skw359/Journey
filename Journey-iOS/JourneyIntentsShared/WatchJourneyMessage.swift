@@ -1,6 +1,5 @@
-// The messages the watch sends the iPhone to ask about saved journeys, and the iPhone's replies.
-// The watch can't reach the server, so the iPhone answers from it and does the talking: the
-// watch only speaks what comes back, and only reports success when the iPhone says so.
+// Messages the watch sends the iPhone about saved journeys, and the replies. The iPhone writes
+// what Siri says; the watch speaks it.
 
 import Foundation
 
@@ -8,7 +7,6 @@ struct WatchJourneyRequest: Equatable, Sendable {
     nonisolated static let messageType = "journeyRequest"
 
     enum Action: Equatable, Sendable {
-        /// The last saved journey, read fresh from the server.
         case lastJourney
         case rename(journeyID: String, name: String)
         case setTravelMode(journeyID: String, mode: JourneyTravelMode)
@@ -65,7 +63,7 @@ struct WatchJourneyRequest: Equatable, Sendable {
 }
 
 struct WatchJourneyReply: Equatable, Sendable {
-    /// What Siri says: the answer, or why it couldn't be done.
+    /// The answer, or why it couldn't be done.
     let spoken: String
     let succeeded: Bool
     /// The journey the answer is about, so a follow-up change targets that same one.

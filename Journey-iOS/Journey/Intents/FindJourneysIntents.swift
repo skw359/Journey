@@ -1,6 +1,5 @@
 // Siri and Shortcuts actions that search saved journeys and read one journey's details. The
-// Shortcuts app also gets a generated "Find Journeys" action with conditions and sorting from
-// JourneyEntityQuery; this one adds Siri phrases and a spoken answer.
+// generated Find action (JourneyEntityQuery) has no Siri phrases or spoken answer.
 
 import AppIntents
 import Foundation

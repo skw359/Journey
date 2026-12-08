@@ -1,7 +1,5 @@
-// Siri and Shortcuts actions on the watch about saved journeys: hear the last one, rename it,
-// change its travel mode, and hear totals for a period. The watch can't reach the server, so each
-// asks the iPhone (PhoneLink.ask), which answers with the same words its own Siri uses. Nothing
-// is queued: if the iPhone can't be reached, Siri says so.
+// Watch Siri actions about saved journeys. Each asks the iPhone; nothing is queued if it can't be
+// reached.
 
 import AppIntents
 import Foundation
@@ -101,7 +99,7 @@ struct JourneyStatisticsIntent: AppIntent {
 }
 
 enum SavedJourneys {
-    /// Asks the iPhone, and turns a refusal (server offline, no journeys…) into an error Siri says.
+    /// Turns the iPhone's refusal (server offline, no journeys…) into an error Siri says.
     @MainActor
     static func ask(_ action: WatchJourneyRequest.Action) async throws -> WatchJourneyReply {
         let reply = try await PhoneLink.shared.ask(WatchJourneyRequest(action))

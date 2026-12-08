@@ -1,5 +1,5 @@
-// A saved journey as Siri, Shortcuts and Spotlight see it. It's a thin copy of JourneySummary,
-// keyed by the server's journey ID, so renaming a journey keeps the same entity.
+// A saved journey as Siri, Shortcuts and Spotlight see it, keyed by the server's ID so it
+// survives renames.
 
 import AppIntents
 import CoreSpotlight
@@ -48,8 +48,8 @@ struct JourneyEntity: AppEntity, IndexedEntity {
     @Property(title: "Photo Count")
     var photoCount: Int
 
-    /// "Ellicott City → Washington · Dec 7, 2026 at 3:04 PM": route and time tell apart journeys
-    /// with the same name.
+    /// "Ellicott City → Washington · Dec 7, 2026 at 3:04 PM", which tells apart journeys with the
+    /// same name.
     let subtitle: String
 
     init(summary: JourneySummary) {
@@ -76,8 +76,7 @@ struct JourneyEntity: AppEntity, IndexedEntity {
         )
     }
 
-    /// What Spotlight shows and searches: name, cities, mode, dates and totals. Never coordinates,
-    /// the route, named places along it, notes or photos.
+    /// Never coordinates, the route, named places, notes or photos.
     var attributeSet: CSSearchableItemAttributeSet {
         let set = CSSearchableItemAttributeSet(contentType: .content)
         set.title = name
@@ -121,8 +120,6 @@ struct JourneyEntity: AppEntity, IndexedEntity {
     }
 }
 
-/// Finds journeys for Siri and Shortcuts: by ID, by spoken or typed text, and by the conditions in
-/// the Shortcuts Find Journeys action.
 struct JourneyEntityQuery: EntityStringQuery, EntityPropertyQuery {
     static let suggestionCount = 10
 
@@ -137,7 +134,7 @@ struct JourneyEntityQuery: EntityStringQuery, EntityPropertyQuery {
                 journeys = try await catalog.journeys(maxAge: 0)
             }
             let byID = Dictionary(journeys.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            // IDs that aren't in this account's list (deleted, or another account's) resolve to nothing.
+            // Deleted journeys and other accounts' IDs resolve to nothing.
             return identifiers.compactMap { byID[$0] }.map(JourneyEntity.init)
         } catch {
             throw JourneyIntentError(error)

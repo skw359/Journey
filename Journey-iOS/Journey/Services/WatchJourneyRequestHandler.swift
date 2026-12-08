@@ -1,5 +1,4 @@
-// Answers the watch's questions about saved journeys (it can't reach the server itself), using the
-// same catalog, wording and rules as the iPhone's own Siri actions.
+// Answers the watch's questions about saved journeys, since the watch can't reach the server.
 
 import Foundation
 

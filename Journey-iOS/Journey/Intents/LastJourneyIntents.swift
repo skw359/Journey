@@ -1,6 +1,4 @@
-// Siri and Shortcuts actions about the last saved journey: hear a summary of it, or open it.
-// "Last" means the most recently finished journey on the server (JourneyCatalog.latest), so a
-// trip that's still recording or still uploading isn't it.
+// Siri and Shortcuts actions that summarize or open a saved journey.
 
 import AppIntents
 import Foundation

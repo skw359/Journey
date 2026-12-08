@@ -1,7 +1,5 @@
-// Siri and Shortcuts actions that rename a saved journey or change its travel mode, through the
-// same server calls as the app. With no journey chosen they act on the last journey, which is
-// picked from a fresh list before anything is asked, so a trip saved meanwhile can't become the
-// target. Success is only reported once the server has accepted the change.
+// Siri and Shortcuts actions that rename a saved journey or change its travel mode. With no
+// journey chosen they act on the last journey.
 
 import AppIntents
 import Foundation
@@ -105,7 +103,8 @@ struct SetJourneyTravelModeIntent: AppIntent {
 }
 
 enum JourneyTarget {
-    /// The chosen journey, checked against a fresh list, or the last journey when none was chosen.
+    /// The chosen journey, or the last one, from a fresh list. Resolved before Siri asks anything,
+    /// so a trip saved meanwhile can't become the target.
     static func resolve(_ entity: JourneyEntity?, in catalog: JourneyCatalog) async throws -> JourneySummary {
         guard let entity else { return try await catalog.latest() }
         guard let found = try await catalog.journey(id: entity.id, maxAge: 0) else {

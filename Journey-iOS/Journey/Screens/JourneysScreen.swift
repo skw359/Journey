@@ -290,7 +290,7 @@ struct JourneysScreen: View {
         if !library.journeys.contains(where: { $0.id == id }) {
             await library.load()
         }
-        // Gone since it was asked for (deleted on the web, say): the list stays as it is.
+        // Deleted since it was asked for: stay on the list.
         guard let journey = library.journeys.first(where: { $0.id == id }) else { return }
         library.selectedFilter = .all
         focus.journeyID = journey.id

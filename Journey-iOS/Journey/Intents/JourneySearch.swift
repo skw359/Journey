@@ -1,5 +1,4 @@
-// Searching, filtering and sorting saved journeys for Siri and Shortcuts. It works on the full list
-// the server sends (GET /api/routes isn't paged), so results cover every saved journey.
+// Searching, filtering and sorting saved journeys for Siri and Shortcuts.
 
 import AppIntents
 import Foundation
@@ -11,13 +10,12 @@ enum JourneySearch {
         "trip", "trips", "journey", "journeys"
     ]
 
-    /// Lowercased, without accents or width differences, as the app's own search compares.
     nonisolated static func normalized(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
     }
 
-    /// True when every meaningful word of the search appears in the journey's name or the cities
-    /// it passed. A search of only filler words matches nothing.
+    /// Every meaningful word must appear in the name or the cities passed; filler words alone
+    /// match nothing.
     static func matches(_ journey: JourneySummary, text: String) -> Bool {
         let words = normalized(text)
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
@@ -27,8 +25,7 @@ enum JourneySearch {
         return words.allSatisfy(haystack.contains)
     }
 
-    /// Whether the journey finished inside the half-open range: completion time decides, the
-    /// same moment "last journey" goes by.
+    /// A journey belongs to the period it finished in, the same moment "last journey" goes by.
     static func finished(_ journey: JourneySummary, in interval: DateInterval) -> Bool {
         guard let date = journey.completionDate else { return false }
         return date >= interval.start && date < interval.end
@@ -63,7 +60,6 @@ enum JourneySort: String, AppEnum {
         .shortest: DisplayRepresentation(title: "Shortest", synonyms: ["Smallest"])
     ]
 
-    /// "The longest is…"
     var leadIn: String {
         switch self {
         case .latest: "The most recent is"

@@ -1,13 +1,11 @@
-// The sentences Siri says about saved journeys, on the iPhone and (relayed) on the watch. Missing
-// values are left out rather than guessed.
+// What Siri says about saved journeys, on the iPhone and relayed to the watch. Missing values are
+// left out, not guessed.
 
 import Foundation
 
 enum JourneySpeech {
     enum Subject {
-        /// "Your last journey, “Morning Drive”, was…"
         case last
-        /// "“Morning Drive” was…"
         case named
     }
 
@@ -80,7 +78,6 @@ enum JourneySpeech {
         return "from \(origin) to \(destination)"
     }
 
-    /// "38.4 miles", in the units chosen in Settings.
     static func spokenDistance(miles: Double, useMetric: Bool) -> String {
         let value = JourneyUnits.distance(fromMiles: max(miles, 0), useMetric: useMetric)
         return Measurement(value: value, unit: useMetric ? UnitLength.kilometers : .miles)

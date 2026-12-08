@@ -1,6 +1,5 @@
-// Time ranges Siri and Shortcuts accept for statistics and searches, on both the iPhone and the
-// watch. Ranges follow the calendar and time zone of the device that does the counting (the
-// iPhone), so a week starts on the user's first weekday and a day survives daylight-saving changes.
+// Time ranges for statistics and searches, on both the iPhone and the watch. The iPhone does the
+// counting, in its own calendar and time zone.
 
 import AppIntents
 import Foundation

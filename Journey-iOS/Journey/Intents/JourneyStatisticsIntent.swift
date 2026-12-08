@@ -1,6 +1,4 @@
-// Siri and Shortcuts action that totals saved journeys over a period: count, distance, time,
-// the longest journey and a count per travel mode. A journey belongs to the period it finished
-// in, the same moment "last journey" goes by. Totals cover the full list the server sends.
+// Siri and Shortcuts action that totals saved journeys over a period.
 
 import AppIntents
 import Foundation
@@ -21,9 +19,8 @@ struct JourneyStatistics: Equatable {
     /// Most journeys first; journeys with no mode come last.
     var byMode: [ModeTotal] = []
 
-    /// Totals for journeys that finished inside the half-open interval, or for all of them.
     static func compute(_ journeys: [JourneySummary], in interval: DateInterval?) -> JourneyStatistics {
-        // The server's list has one entry per journey, but a repeated ID must still count once.
+        // A repeated ID counts once.
         var seen = Set<String>()
         let included = journeys.filter { journey in
             guard seen.insert(journey.id).inserted else { return false }

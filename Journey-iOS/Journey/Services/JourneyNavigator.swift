@@ -1,6 +1,5 @@
-// Requests to show one saved journey, from Siri, Shortcuts or a Spotlight result. ContentView
-// switches to the Journeys tab and JourneysScreen opens the journey, whether the app was just
-// launched for it or already running.
+// Requests from Siri, Shortcuts or Spotlight to show a saved journey. ContentView switches to the
+// Journeys tab and JourneysScreen opens it.
 
 import Foundation
 

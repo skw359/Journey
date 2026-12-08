@@ -1,6 +1,5 @@
 // Siri phrases for Journey's actions. Listing them here also puts the actions in the Shortcuts
-// app with no setup. Apple allows ten App Shortcuts per app; this uses all ten. Every other
-// action (Get Journey Details, the generated Find Journeys) is still in the Shortcuts app.
+// app with no setup. Apple allows ten App Shortcuts per app; this uses all ten.
 
 import AppIntents
 
@@ -54,8 +53,7 @@ struct JourneyShortcuts: AppShortcutsProvider {
             shortTitle: "Journey Status",
             systemImageName: "gauge.with.needle"
         )
-        // Siri asks which journey when none is named; a name it hears is matched by
-        // JourneyEntityQuery, and several matches get a list to choose from.
+        // With no name, Siri asks which journey; several matches get a list to choose from.
         AppShortcut(
             intent: OpenJourneyIntent(),
             phrases: [

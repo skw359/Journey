@@ -1,6 +1,5 @@
-// The paired account's saved journeys, as the Journeys tab, Siri, Shortcuts, Spotlight and the
-// watch see them. One place fetches the list, picks the last journey and makes changes, so every
-// surface agrees on which journey is meant.
+// The paired account's saved journeys. The Journeys tab, Siri, Shortcuts, Spotlight and the watch
+// all read and change them here, so they agree on which journey is meant.
 
 import AppIntents
 import CryptoKit
@@ -10,11 +9,10 @@ import Foundation
 final class JourneyCatalog {
     static let shared = JourneyCatalog()
 
-    /// How old a cached list may be for answering a question. Changes always read a fresh list.
+    /// How old a cached list may be for reads. Changes always fetch first.
     nonisolated static let readFreshness: TimeInterval = 60
 
-    /// Goes up whenever a journey changes from outside the open screens (Siri, Shortcuts, the
-    /// watch), so they can reload.
+    /// Goes up when Siri, Shortcuts or the watch changes a journey, so open screens reload.
     private(set) var revision = 0
 
     /// The server calls, replaceable in tests.
@@ -48,15 +46,15 @@ final class JourneyCatalog {
         self.onFetch = onFetch
     }
 
-    /// Every saved journey, newest first as the server sends them. Journeys in Trash and trips
-    /// still on this phone waiting to upload aren't in it.
+    /// Every saved journey (the server doesn't page). Trashed journeys and trips still waiting to
+    /// upload aren't in it.
     func journeys(maxAge: TimeInterval = readFreshness) async throws -> [JourneySummary] {
         guard let account = currentAccount() else { throw APIError.notPaired }
         if let cache, cache.account == account, Date.now.timeIntervalSince(cache.fetchedAt) <= maxAge {
             return cache.journeys
         }
         let fetched = try await api.fetchJourneys()
-        // A list fetched for an account that was replaced meanwhile must not be kept or shown.
+        // The pairing changed while this was in flight.
         guard currentAccount() == account else { throw APIError.notPaired }
         cache = (account, .now, fetched)
         onFetch(fetched, account)
@@ -67,12 +65,11 @@ final class JourneyCatalog {
     func journey(id: String, maxAge: TimeInterval = readFreshness) async throws -> JourneySummary? {
         if let found = try await journeys(maxAge: maxAge).first(where: { $0.id == id }) { return found }
         guard maxAge > 0 else { return nil }
-        // A cached list may predate the journey.
         return try await journeys(maxAge: 0).first { $0.id == id }
     }
 
-    /// The most recently finished saved journey. A fresh list by default, because a change aimed
-    /// at "my last journey" must not land on an older one.
+    /// The most recently finished saved journey, from a fresh list by default so a change aimed at
+    /// "my last journey" can't land on an older one.
     func latest(maxAge: TimeInterval = 0) async throws -> JourneySummary {
         guard let latest = Self.latestCompleted(in: try await journeys(maxAge: maxAge)) else {
             throw JourneyIntentError.noJourneys
@@ -95,8 +92,8 @@ final class JourneyCatalog {
         return a.id < b.id
     }
 
-    /// Renames with the same rules as the server, and returns the name that was saved. A screen
-    /// that reloads by itself passes `announce: false`, so the change doesn't reload it twice.
+    /// Returns the trimmed name that was saved. A screen that reloads by itself passes
+    /// `announce: false`.
     @discardableResult
     func rename(_ id: String, to rawName: String, announce: Bool = true) async throws -> String {
         let name = try JourneyName.validated(rawName)
@@ -110,14 +107,13 @@ final class JourneyCatalog {
         didChange(id, announce: true) { $0.with(travelMode: mode.rawValue) }
     }
 
-    /// Forgets everything, for when the pairing changes.
+    /// For when the pairing changes.
     func reset() {
         cache = nil
         revision += 1
     }
 
-    /// Updates the cached list in place, so Spotlight and the next answer reflect the change
-    /// without another download.
+    /// Updates the cached list in place instead of downloading it again.
     private func didChange(_ id: String, announce: Bool, _ update: (JourneySummary) -> JourneySummary) {
         if let cache, cache.account == currentAccount() {
             let journeys = cache.journeys.map { $0.id == id ? update($0) : $0 }
@@ -128,9 +124,8 @@ final class JourneyCatalog {
     }
 }
 
-/// Which paired account the phone is using: a hash of the server address and token, so caches
-/// and Spotlight entries from one pairing are never taken for another's. Re-pairing, even to the
-/// same account, gives a new value; everything is rebuilt then anyway.
+/// A hash of the server address and token, so caches and Spotlight entries from one pairing are
+/// never used for another.
 enum JourneyAccount {
     static var current: String? {
         guard let pairing = ServerPairing.stored else { return nil }
@@ -167,7 +162,6 @@ extension JourneySummary {
 
     var mode: JourneyTravelMode? { travelMode.flatMap(JourneyTravelMode.init(rawValue:)) }
 
-    /// The cities the route passed, in order, with empty names dropped.
     var cities: [String] { (citiesPassed ?? []).filter { !$0.isEmpty } }
 
     var origin: String? { cities.first }

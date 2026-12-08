@@ -138,7 +138,7 @@ enum WatchJourneyError: Error, CustomLocalizedStringResourceConvertible {
     case noGPS
     case phoneUnreachable
     case phoneNeedsUpdate
-    /// The iPhone's own explanation, such as the server being offline.
+    /// The iPhone's explanation, such as the server being offline.
     case phone(String)
 
     var localizedStringResource: LocalizedStringResource {

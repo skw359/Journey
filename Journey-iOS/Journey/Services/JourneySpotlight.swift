@@ -1,9 +1,5 @@
-// Keeps saved journeys in iPhone search (Spotlight) when the user turns it on in Settings. It's
-// off by default. Entries carry the account they came from, are rebuilt from each fresh journey
-// list, and are all removed when the setting goes off or the pairing changes.
-//
-// Changes made on the server by another device show up here the next time this phone loads the
-// journey list (opening the Journeys tab, or a Siri or Shortcuts action).
+// Keeps saved journeys in Spotlight when turned on in Settings (off by default). Changes made on
+// another device appear once this phone next loads the journey list.
 
 import AppIntents
 import CoreSpotlight
@@ -15,21 +11,18 @@ final class JourneySpotlight {
     static let shared = JourneySpotlight()
 
     static let enabledKey = "indexJourneysInSpotlight"
-    /// Spotlight takes items in batches; this keeps each call small.
     static let batchSize = 200
 
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Journey", category: "Spotlight")
 
-    /// What's in the index now: the account it belongs to and a fingerprint per journey ID, so
-    /// unchanged journeys aren't sent again and removed ones can be deleted.
+    /// What's in the index, so unchanged journeys aren't sent again and removed ones are deleted.
     struct State: Codable, Equatable {
         var account: String
         var fingerprints: [String: String]
     }
 
-    /// The work one reconcile has to do.
     struct Plan: Equatable {
-        /// Drop everything first: the index belongs to a different account (or none is known).
+        /// The index belongs to another account, or none is known.
         var removeEverything: Bool
         var toIndex: [String]
         var toRemove: [String]
@@ -49,13 +42,13 @@ final class JourneySpotlight {
 
     var isEnabled: Bool { defaults.bool(forKey: Self.enabledKey) }
 
-    /// Brings the index in line with a fresh journey list. Does nothing while the setting is off.
+    /// Does nothing while the setting is off.
     func reconcile(_ journeys: [JourneySummary], account: String) {
         guard isEnabled else { return }
         enqueue { await self.apply(journeys, account: account) }
     }
 
-    /// Removes every journey from search: the setting went off or the pairing changed.
+    /// For when the setting goes off or the pairing changes.
     func removeAll() {
         enqueue {
             do {
@@ -79,7 +72,6 @@ final class JourneySpotlight {
         return id.isEmpty ? nil : id
     }
 
-    /// Changes whenever something Spotlight shows for the journey changes.
     static func fingerprint(_ journey: JourneySummary) -> String {
         let fields: [String] = [
             journey.name ?? "", journey.startTime ?? "", journey.endTime ?? "", journey.distance ?? "",

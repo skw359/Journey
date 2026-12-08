@@ -15,7 +15,6 @@ enum JourneyIntentError: Error, Equatable, CustomLocalizedStringResourceConverti
     case invalidDateRange
     case failed
 
-    /// Maps a server, network or validation error to what the user should hear.
     init(_ error: Error) {
         switch error {
         case let error as JourneyIntentError:

@@ -1,5 +1,5 @@
-// Travel modes Siri and Shortcuts accept, on both the iPhone and the watch. The raw values are the
-// server's own list (PATCH /api/routes/:id/travel-mode in server/routes/journeys.js).
+// Travel modes for Siri and Shortcuts on the iPhone and the watch. Raw values are the server's
+// (PATCH /api/routes/:id/travel-mode).
 
 import AppIntents
 
