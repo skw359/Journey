@@ -25,7 +25,7 @@ Startup flow (`server/server.js`):
 1. Load `.env`; refuse to start without `DATABASE_URL`
 2. `initSchema()`: global tables, then pending versioned migrations (global and per account)
 3. Resolve `SESSION_SECRET` (required when `NODE_ENV=production`; otherwise generated once and kept in `app_config`)
-4. Backfill missing `travel_mode` values with `detectTravelMode()` (the same thresholds as uploads)
+4. Backfill missing `travel_mode` values with `detectTravelMode()` (the same thresholds as uploads), once per account; every insert and point edit sets one when it's missing
 5. Link upload archives saved before journeys recorded them (once per account)
 6. Media storage, Trash sweep (every 6 h), media conversions, geocoding backfills
 7. Listen on `PORT` (default `3003`); then fill in wind directions and build missing derived data in the background

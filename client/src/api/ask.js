@@ -28,22 +28,6 @@ export async function testMarcoConnection({ url, model }) {
   return res.json();
 }
 
-export async function askMarco(question, history = []) {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const res = await apiFetch('/api/ask', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, timeZone, history }),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    const err = new Error(data.error || 'Marco could not answer that');
-    err.code = data.code || null;
-    throw err;
-  }
-  return data;
-}
-
 /**
  * Streaming ask: the server relays Ollama's generation as Server-Sent Events,
  * so callbacks fire while the model is still writing.

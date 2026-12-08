@@ -3,7 +3,7 @@ const crypto = require('crypto');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const { createApp } = require('./app');
-const { pool, initSchema, withTenantClient } = require('./db');
+const { pool, initSchema, runOnce, tenantSchemaForUser, quoteIdent } = require('./db');
 const { sweepAllTrash } = require('./utils/trash');
 const { getCapabilities } = require('./utils/video');
 const { resumeMediaJobs, requeueAllProcessing } = require('./utils/mediaQueue');
@@ -13,7 +13,7 @@ const { resumeGeoBackfills } = require('./utils/geoBackfill');
 const { backfillWindDirections } = require('./utils/weather');
 const { linkAllArchivesOnce } = require('./utils/uploadArchive');
 const { refreshAllDerived, flushDerived } = require('./utils/journeyDerived');
-const { detectTravelMode } = require('./utils/geo');
+const { fillMissingTravelModes } = require('./utils/routeRecords');
 const { sweepAbandonedUploads } = require('./routes/mediaUploads');
 const { PORT, CLIENT_DIST, PUBLIC_URL, IS_PRODUCTION } = require('./config');
 const log = require('./utils/logger');
@@ -58,19 +58,15 @@ async function resolveSessionSecret() {
     return rows[0].value;
 }
 
+// Once per account: every write since sets a travel mode itself.
 async function backfillTravelModes() {
     const { rows: users } = await pool.query('SELECT id FROM users');
     let totalBackfilled = 0;
 
     for (const user of users) {
-        await withTenantClient(user.id, async (db) => {
-            const { rows } = await db.query(
-                'SELECT id, avg_speed FROM routes WHERE travel_mode IS NULL AND avg_speed IS NOT NULL'
-            );
-            for (const row of rows) {
-                await db.query('UPDATE routes SET travel_mode = $2 WHERE id = $1', [row.id, detectTravelMode(row.avg_speed)]);
-            }
-            totalBackfilled += rows.length;
+        const schema = tenantSchemaForUser(user.id);
+        await runOnce(schema, 'travel-mode-backfill-v1', async (db) => {
+            totalBackfilled += await fillMissingTravelModes(db, `${quoteIdent(schema)}.routes`);
         });
     }
 

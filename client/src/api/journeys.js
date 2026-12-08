@@ -250,16 +250,6 @@ export async function deleteDataPoint(routeId, index) {
   return res.json();
 }
 
-export async function renameWaypoint(routeId, waypointId, label) {
-  const res = await apiFetch(`${API_BASE}/routes/${routeId}/waypoints/${waypointId}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ label }),
-  });
-  if (!res.ok) throw new Error('Failed to rename waypoint');
-  return res.json();
-}
-
 export async function fetchAllTimeMapData(params = {}) {
   const query = new URLSearchParams();
   if (params.maxPoints != null) query.set('maxPoints', params.maxPoints);

@@ -64,13 +64,6 @@ async function postAttachmentAction(action, fallbackError) {
 export const pauseAttachmentMove = () => postAttachmentAction('pause', 'Failed to pause');
 export const resumeAttachmentMove = () => postAttachmentAction('resume', 'Failed to resume');
 
-export async function getUnitPreference() {
-  const res = await apiFetch('/api/settings/units');
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Failed to get unit preference');
-  return data;
-}
-
 export async function updateUnitPreference(unitPreference) {
   const res = await apiFetch('/api/settings/units', {
     method: 'PUT',

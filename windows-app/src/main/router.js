@@ -7,7 +7,7 @@
  *   - the media cache (photos / avatars held in RAM),
  *   - a live proxy to the real Journey server (everything else).
  *
- * Relative URLs in the web client (`/api/...`, `/photos/...`, `/auth/...`) resolve
+ * Relative URLs in the web client (`/api/...`, `/photos/...`) resolve
  * against the journey://app origin, so this handler sees exactly the paths the server
  * would, and forwards the ones it doesn't answer itself.
  */
@@ -15,7 +15,7 @@
 const { jsonResponse } = require('./proxy');
 
 // Path prefixes that must always reach the real server (never the SPA fallback).
-const PROXY_PREFIXES = ['/api/', '/photos/', '/auth/', '/upload', '/database', '/ping'];
+const PROXY_PREFIXES = ['/api/', '/photos/', '/upload', '/database', '/ping'];
 
 function isProxyPath(pathname) {
     if (pathname === '/upload' || pathname === '/database' || pathname === '/ping') return true;

@@ -1,5 +1,7 @@
 // Shared journey row inserts (upload, flight import, restore, undo-combine).
 
+const { detectTravelMode } = require('./geo');
+
 const JSON_COLUMNS = new Set([
     'coordinates', 'profile_time_ms', 'profile_dist_mi', 'profile_elev_m', 'profile_speed_mph',
     'sounding_data', 'cities_passed', 'places_passed',
@@ -35,9 +37,27 @@ function columnValue(column, value) {
     return value;
 }
 
+// Travel mode from average speed, for a journey stored without one.
+function fallbackTravelMode(travelMode, avgSpeed) {
+    return travelMode || (avgSpeed != null ? detectTravelMode(avgSpeed) : null);
+}
+
+/** Gives journeys in `table` with a speed but no travel mode one; returns how many. */
+async function fillMissingTravelModes(db, table = 'routes') {
+    const { rows } = await db.query(
+        `SELECT id, avg_speed FROM ${table} WHERE travel_mode IS NULL AND avg_speed IS NOT NULL`
+    );
+    for (const row of rows) {
+        await db.query(`UPDATE ${table} SET travel_mode = $2 WHERE id = $1`, [row.id, detectTravelMode(row.avg_speed)]);
+    }
+    return rows.length;
+}
+
 /** `route` holds snake_case columns. With ifAbsent, returns false when the id is taken. */
 async function insertRoute(db, route, { ifAbsent = false } = {}) {
-    const values = ROUTE_COLUMNS.map((column) => columnValue(column, route[column]));
+    const values = ROUTE_COLUMNS.map((column) => columnValue(column, column === 'travel_mode'
+        ? fallbackTravelMode(route.travel_mode, route.avg_speed)
+        : route[column]));
     const placeholders = ROUTE_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');
     const { rowCount } = await db.query(
         `INSERT INTO routes (${ROUTE_COLUMNS.join(', ')}) VALUES (${placeholders})${ifAbsent ? ' ON CONFLICT (id) DO NOTHING' : ''}`,
@@ -77,4 +97,4 @@ async function insertPhotoRow(db, routeId, ph) {
     ]);
 }
 
-module.exports = { ROUTE_COLUMNS, jsonParam, insertRoute, insertWaypoints, insertPhotoRow };
+module.exports = { ROUTE_COLUMNS, jsonParam, insertRoute, insertWaypoints, insertPhotoRow, fallbackTravelMode, fillMissingTravelModes };

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { Pool } = require('pg');
 const { DB_STATEMENT_TIMEOUT_MS, DB_POOL_MAX } = require('./config');
+const { fillMissingTravelModes } = require('./utils/routeRecords');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -561,6 +562,8 @@ async function migrateLegacyDataForUser(userId, options = {}) {
       WHERE ${legacyRouteFilter}
       ON CONFLICT (id) DO NOTHING
     `, [userId]);
+
+    if (insertedRoutes.rowCount > 0) await fillMissingTravelModes(client, `${qSchema}.routes`);
 
     let purgedRoutes = 0;
     if (purgeLegacy) {

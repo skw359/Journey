@@ -6,7 +6,7 @@ const { detectTravelMode } = require('../utils/geo');
 const { MIN_ROUTE_MILES, GEOCODE_BASE_URL } = require('../config');
 const { visibleSql } = require('../utils/visibility');
 const { statsFromTrack, mergeTracksByTime, trackFromRow } = require('../utils/journeyStats');
-const { insertRoute, insertWaypoints, insertPhotoRow } = require('../utils/routeRecords');
+const { insertRoute, insertWaypoints, insertPhotoRow, fallbackTravelMode } = require('../utils/routeRecords');
 const { journeyDate } = require('../utils/journeyIngest');
 const { refreshDerivedSoon } = require('../utils/journeyDerived');
 const { parseTimeZone } = require('../utils/timeZone');
@@ -136,15 +136,7 @@ router.get('/', async (req, res) => {
                 ORDER BY r.start_time DESC
             `, [MIN_ROUTE_MILES]);
 
-            const summarized = rows.map((row) => {
-                const summary = toApiSummary(row);
-                if (!summary.travelMode && summary.avgSpeed) {
-                    summary.travelMode = detectTravelMode(summary.avgSpeed);
-                }
-                return summary;
-            });
-
-            res.json(summarized);
+            res.json(rows.map(toApiSummary));
         });
     } catch (err) {
         log.error('GET /api/routes error:', err);
@@ -338,9 +330,6 @@ router.get('/:id', async (req, res) => {
                 route.isFullResolution = false;
             }
 
-            if (!route.travelMode && route.avgSpeed) {
-                route.travelMode = detectTravelMode(route.avgSpeed);
-            }
             res.json(route);
         });
     } catch (err) {
@@ -454,6 +443,7 @@ async function deletePoints(req, res, rawIndices) {
                 profile_dist_mi: JSON.stringify(stats.profile_dist_mi),
                 profile_elev_m: JSON.stringify(has(row.profile_elev_m) ? stats.profile_elev_m : []),
                 profile_speed_mph: JSON.stringify(has(row.profile_speed_mph) ? stats.profile_speed_mph : []),
+                ...(row.travel_mode ? {} : { travel_mode: fallbackTravelMode(null, stats.avg_speed) }),
             };
             const names = Object.keys(columns);
             await db.query(

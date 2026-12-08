@@ -1,5 +1,3 @@
-export const mToFt = (m) => parseFloat(m) * 3.28084;
-
 export function formatTime(timestamp, startTime) {
   const elapsed = timestamp - startTime;
   const minutes = Math.floor(elapsed / 60000);
@@ -17,12 +15,6 @@ export function formatCompactDurationMs(ms) {
   if (h) parts.push(`${h}h`);
   if (m || parts.length === 0) parts.push(`${m}m`);
   return parts.join(' ');
-}
-
-export function formatCompactDuration(startISO, endISO) {
-  if (!startISO || !endISO) return '';
-  const ms = new Date(endISO) - new Date(startISO);
-  return formatCompactDurationMs(ms);
 }
 
 export function formatJourneyDateTime(startISO, endISO) {
