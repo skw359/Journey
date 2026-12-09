@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { UserPlus, Users } from 'lucide-react';
+import { SettingsCard } from '../pages/settings/parts';
 import { listInvites, createInvite, revokeInvite, listUsers, setUserAdmin, removeUser, resetUserPassword } from '../api/admin';
 
 const STATUS_LABELS = { pending: 'Waiting', used: 'Used', expired: 'Expired', revoked: 'Revoked' };
@@ -73,120 +75,130 @@ export default function AdminAccountsPanel() {
     run(() => removeUser(account.id));
   };
 
+  const pendingInvites = invites.filter((invite) => invite.status === 'pending').length;
+
   return (
-    <section className="settings-panel" style={{ marginTop: 24 }}>
-      <h2 className="settings-section-title">Accounts &amp; Invites</h2>
-      <p className="settings-description">
-        New accounts need an invite link. Each link works once and expires; it is shown only when it's created.
-      </p>
-
-      <div className="settings-form-group">
-        <label className="settings-field-label" htmlFor="invite-note">Who is it for? (optional)</label>
-        <input
-          id="invite-note"
-          className="settings-input"
-          type="text"
-          value={note}
-          maxLength={200}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. Alex's phone"
-        />
-      </div>
-      <div className="settings-form-group">
-        <label className="settings-field-label" htmlFor="invite-days">Expires after</label>
-        <select id="invite-days" className="settings-input" value={days} onChange={(e) => setDays(e.target.value)}>
-          <option value="1">1 day</option>
-          <option value="7">7 days</option>
-          <option value="30">30 days</option>
-        </select>
-      </div>
-      <div className="settings-btn-row">
-        <button className="settings-btn settings-btn-primary" onClick={handleCreate} disabled={busy}>
-          Create Invite Link
-        </button>
-      </div>
-
-      {newInvite && (
-        <div className="settings-connection-status success" style={{ wordBreak: 'break-all' }}>
-          <div>Send this link to the person you're inviting. It won't be shown again.</div>
-          <code>{newInvite.url}</code>
-          <div className="settings-btn-row">
-            <button className="settings-btn settings-btn-secondary" onClick={handleCopy}>
-              {copied ? 'Copied' : 'Copy Link'}
-            </button>
+    <>
+      <SettingsCard
+        icon={UserPlus}
+        title="Invites"
+        description="New accounts need an invite link. Each link works once and expires; it is shown only when it's created."
+        status={pendingInvites > 0 ? { label: `${pendingInvites} waiting`, on: true } : null}
+      >
+        <div className="settings-fields">
+          <div className="settings-form-row">
+            <div className="settings-form-group">
+              <label className="settings-field-label" htmlFor="invite-note">Who is it for? (optional)</label>
+              <input
+                id="invite-note"
+                className="settings-input"
+                type="text"
+                value={note}
+                maxLength={200}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Alex's phone"
+              />
+            </div>
+            <div className="settings-form-group">
+              <label className="settings-field-label" htmlFor="invite-days">Expires after</label>
+              <select id="invite-days" className="settings-input" value={days} onChange={(e) => setDays(e.target.value)}>
+                <option value="1">1 day</option>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+              </select>
+            </div>
           </div>
         </div>
-      )}
+        <div className="settings-btn-row">
+          <button className="settings-btn settings-btn-primary" onClick={handleCreate} disabled={busy}>
+            Create Invite Link
+          </button>
+        </div>
 
-      {error && <div className="settings-inline-error">{error}</div>}
+        {newInvite && (
+          <div className="settings-connection-status success" style={{ wordBreak: 'break-all' }}>
+            <div>Send this link to the person you're inviting. It won't be shown again.</div>
+            <code>{newInvite.url}</code>
+            <div className="settings-btn-row">
+              <button className="settings-btn settings-btn-secondary" onClick={handleCopy}>
+                {copied ? 'Copied' : 'Copy Link'}
+              </button>
+            </div>
+          </div>
+        )}
 
-      {invites.length > 0 && (
-        <>
-          <h3 className="settings-field-label" style={{ marginTop: 20 }}>Invites</h3>
-          {invites.map((invite) => (
-            <div key={invite.id} className="settings-storage-row">
-              <div className="settings-item-copy">
-                <span className="settings-item-title">{invite.note || 'Invite'}</span>
-                <span className="settings-item-detail">
-                  {STATUS_LABELS[invite.status] || invite.status}
-                  {invite.status === 'used' && invite.usedBy ? ` by ${invite.usedBy}` : ''}
-                  {invite.status === 'pending' ? ` · expires ${formatDate(invite.expiresAt)}` : ''}
-                </span>
-              </div>
-              {invite.status === 'pending' && (
-                <button className="settings-btn settings-btn-secondary" onClick={() => run(() => revokeInvite(invite.id))} disabled={busy}>
-                  Revoke
+        {error && <div className="settings-inline-error">{error}</div>}
+
+        {invites.map((invite) => (
+          <div key={invite.id} className="settings-row">
+            <div className="settings-item-copy">
+              <span className="settings-item-title">{invite.note || 'Invite'}</span>
+              <span className="settings-item-detail">
+                {STATUS_LABELS[invite.status] || invite.status}
+                {invite.status === 'used' && invite.usedBy ? ` by ${invite.usedBy}` : ''}
+                {invite.status === 'pending' ? ` · expires ${formatDate(invite.expiresAt)}` : ''}
+              </span>
+            </div>
+            {invite.status === 'pending' && (
+              <button className="settings-btn settings-btn-secondary" onClick={() => run(() => revokeInvite(invite.id))} disabled={busy}>
+                Revoke
+              </button>
+            )}
+          </div>
+        ))}
+      </SettingsCard>
+
+      <SettingsCard
+        icon={Users}
+        title="Accounts"
+        description="Everyone who can sign in to this server."
+        status={users.length > 0 ? { label: `${users.length} ${users.length === 1 ? 'account' : 'accounts'}`, on: true } : null}
+      >
+        {resetResult && (
+          <div className="settings-connection-status success">
+            <div>
+              New password for {resetResult.username}. Pass it on; it won&apos;t be shown again, and they
+              can change it under Account once signed in.
+            </div>
+            <code style={{ wordBreak: 'break-all' }}>{resetResult.temporaryPassword}</code>
+            <div className="settings-btn-row">
+              <button className="settings-btn settings-btn-secondary" onClick={() => setResetResult(null)}>
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+        {users.map((account) => (
+          <div key={account.id} className="settings-row">
+            <div className="settings-item-copy">
+              <span className="settings-item-title">
+                {account.displayName || account.username}{account.isYou ? ' (you)' : ''}
+                {account.isAdmin && <span className="settings-drive-badge">Admin</span>}
+              </span>
+              <span className="settings-item-detail">
+                {account.username} · joined {formatDate(account.createdAt)}
+              </span>
+            </div>
+            {!account.isYou && (
+              <div className="settings-btn-row settings-btn-row-inline">
+                <button
+                  className="settings-btn settings-btn-secondary"
+                  onClick={() => run(() => setUserAdmin(account.id, !account.isAdmin))}
+                  disabled={busy}
+                >
+                  {account.isAdmin ? 'Remove Admin' : 'Make Admin'}
                 </button>
-              )}
-            </div>
-          ))}
-        </>
-      )}
-
-      <h3 className="settings-field-label" style={{ marginTop: 20 }}>Accounts</h3>
-      {resetResult && (
-        <div className="settings-connection-status success">
-          <div>
-            New password for {resetResult.username}. Pass it on; it won&apos;t be shown again, and they
-            can change it under Account once signed in.
+                <button className="settings-btn settings-btn-secondary" onClick={() => handleResetPassword(account)} disabled={busy}>
+                  Reset Password
+                </button>
+                <button className="settings-btn settings-btn-danger" onClick={() => handleRemove(account)} disabled={busy}>
+                  Delete
+                </button>
+              </div>
+            )}
           </div>
-          <code style={{ wordBreak: 'break-all' }}>{resetResult.temporaryPassword}</code>
-          <div className="settings-btn-row">
-            <button className="settings-btn settings-btn-secondary" onClick={() => setResetResult(null)}>
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-      {users.map((account) => (
-        <div key={account.id} className="settings-storage-row">
-          <div className="settings-item-copy">
-            <span className="settings-item-title">
-              {account.displayName || account.username}{account.isYou ? ' (you)' : ''}
-            </span>
-            <span className="settings-item-detail">
-              {account.username}{account.isAdmin ? ' · admin' : ''} · joined {formatDate(account.createdAt)}
-            </span>
-          </div>
-          {!account.isYou && (
-            <div className="settings-btn-row" style={{ marginTop: 0 }}>
-              <button
-                className="settings-btn settings-btn-secondary"
-                onClick={() => run(() => setUserAdmin(account.id, !account.isAdmin))}
-                disabled={busy}
-              >
-                {account.isAdmin ? 'Remove Admin' : 'Make Admin'}
-              </button>
-              <button className="settings-btn settings-btn-secondary" onClick={() => handleResetPassword(account)} disabled={busy}>
-                Reset Password
-              </button>
-              <button className="settings-btn settings-btn-danger" onClick={() => handleRemove(account)} disabled={busy}>
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
-    </section>
+        ))}
+      </SettingsCard>
+    </>
   );
 }

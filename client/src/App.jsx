@@ -30,8 +30,13 @@ const DataMigration = lazy(() => import('./pages/DataMigration'));
 
 const PAGE_TRANSITION_MS = 200;
 
+// Settings sections share one page, so moving between them skips the page transition.
+function pageKeyFor(pathname) {
+  return pathname.startsWith('/settings/') ? '/settings' : pathname;
+}
+
 function getPageKey(location) {
-  return location.pathname;
+  return pageKeyFor(location.pathname);
 }
 
 function getLocationKey(location) {
@@ -54,7 +59,7 @@ function getSidebarRouteKey(pathname) {
 }
 
 function preloadRoute(pathname) {
-  switch (pathname) {
+  switch (pageKeyFor(pathname)) {
     case '/':
     case '/journeys':
       return loadDashboard();
@@ -224,7 +229,7 @@ export default function App() {
                 />
                 <Route path="/funstats" element={<FunStats />} />
                 <Route path="/marco" element={<Marco />} />
-                <Route path="/settings" element={<Settings />} />
+                <Route path="/settings/:section?" element={<Settings />} />
                 <Route path="/pair" element={<PairClient />} />
                 <Route path="/api.html" element={<ApiDocs />} />
                 <Route path="/api-docs" element={<ApiDocs />} />

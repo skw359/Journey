@@ -98,7 +98,7 @@ export default function PairClient() {
       navigate(-1);
       return;
     }
-    navigate('/settings');
+    navigate('/settings/devices');
   };
 
   return (

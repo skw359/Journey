@@ -361,7 +361,7 @@ export default function Marco() {
                 Journey AI isn&apos;t enabled yet. Turn it on and point it at your
                 Ollama server to start asking questions about your travels.
               </p>
-              <Link to="/settings" className="marco-cta">
+              <Link to="/settings/integrations" className="marco-cta">
                 <SettingsIcon size={15} /> Open Settings
               </Link>
             </div>

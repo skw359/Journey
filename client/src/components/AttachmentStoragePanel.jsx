@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HardDrive } from 'lucide-react';
 import Modal from './Modal';
+import { SettingsCard } from '../pages/settings/parts';
 import { formatBytes } from '../utils/formatters';
 import {
   getAttachmentStorage,
@@ -254,9 +255,7 @@ export default function AttachmentStoragePanel({ onChanged }) {
   const shortOfSpace = plan && plan.freeBytes < plan.neededBytes;
 
   return (
-    <section className="settings-panel" style={{ marginTop: 24 }}>
-      <h2 className="settings-section-title">Attachment storage</h2>
-      <p className="settings-description">Where the server keeps your photos and videos.</p>
+    <SettingsCard icon={HardDrive} title="Attachment storage" description="Where the server keeps your photos and videos.">
 
       {loadError && <div className="settings-inline-error">{loadError}</div>}
       {!status && !loadError && (
@@ -392,6 +391,6 @@ export default function AttachmentStoragePanel({ onChanged }) {
           </button>
         </div>
       </Modal>
-    </section>
+    </SettingsCard>
   );
 }

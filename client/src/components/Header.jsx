@@ -15,6 +15,7 @@ const NAV_LINKS = [
 
 export default function Header({ onToggleSidebar, showSearch, searchValue, onSearchChange }) {
   const location = useLocation();
+  const onSettings = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const { user, logout, marcoEnabled } = useAuth();
   const { isLoading: dataLoading } = useLoadingContext();
   const searchRef = useRef(null);
@@ -153,7 +154,7 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
           onKeyDown={handleProfileMenuKeyDown}
         >
           <Link
-            className={`header-avatar-link${location.pathname === '/settings' ? ' active' : ''}`}
+            className={`header-avatar-link${onSettings ? ' active' : ''}`}
             to="/settings"
             title="Settings"
             aria-label="Settings"
@@ -178,7 +179,7 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
 
           <div className="header-profile-dropdown" role="menu" aria-label="Profile actions">
             <Link
-              className={`header-profile-dropdown-item${location.pathname === '/settings' ? ' active' : ''}`}
+              className={`header-profile-dropdown-item${onSettings ? ' active' : ''}`}
               to="/settings"
               role="menuitem"
               onClick={() => {
