@@ -4,7 +4,7 @@ import SwiftUI
 import WatchKit
 
 enum RecordingPage: Int {
-    case nowPlaying = -3, speedgoal = -2, waytracer = -1, compass = 0, recording = 1, map = 2, options = 3
+    case nowPlaying = -4, speedgoal = -3, waytracer = -2, map = -1, compass = 0, recording = 1, options = 2
 }
 
 struct RecordingPager: View {
@@ -17,9 +17,9 @@ struct RecordingPager: View {
             tab("Now Playing", .nowPlaying) { NowPlayingView() }
             tab("Target Speed", .speedgoal) { SpeedgoalPage(recorder: recorder) }
             tab("Waypoint", .waytracer) { WaytracerPage(recorder: recorder) }
+            tab("Map", .map) { MapPage(recorder: recorder, page: $page) }
             tab("Compass", .compass) { CompassPage(recorder: recorder) }
             tab("Recording", .recording) { RecordingStatsPage(recorder: recorder) }
-            tab("Map", .map) { MapPage(recorder: recorder, page: $page) }
             tab("Stop Recording", .options) { OptionsPage(recorder: recorder, page: $page) }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
