@@ -9,6 +9,9 @@ import zoomPlugin from 'chartjs-plugin-zoom';
 import USStateMap from '../components/USStateMap';
 import TemperatureChart, { TemperatureLegend } from '../components/TemperatureChart';
 import { useTemperatureSeries } from '../hooks/useTemperatureSeries';
+import Modal from '../components/Modal';
+import { Check, RefreshCw } from 'lucide-react';
+import './Settings.css';
 import './FunStats.css';
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler, Legend, BarElement, zoomPlugin);
@@ -211,29 +214,94 @@ function useGeoBackfill(kind, onFinished) {
 
   const start = useCallback(() => request(`backfill-${kind}`, 'POST'), [kind, request]);
   const stop = useCallback(() => request(`backfill-${kind}/stop`, 'POST'), [kind, request]);
-  const reindex = useCallback(() => {
-    if (!window.confirm(`This will recompute ${kind} for all routes. Continue?`)) return;
-    fetch(`/api/routes/reindex-${kind}`, { method: 'POST', credentials: 'include' })
-      .then(r => { if (r.ok) start(); })
-      .catch(() => {});
+  const reindex = useCallback(async () => {
+    const r = await fetch(`/api/routes/reindex-${kind}`, { method: 'POST', credentials: 'include' });
+    if (!r.ok) throw new Error(`Couldn't start the reindex (${r.status}).`);
+    await start();
   }, [kind, start]);
 
   return { status, running, start, stop, reindex };
 }
 
+function GeoPanel({ kind, title, count, countLabel, backfill }) {
+  const { status, running, stop, reindex } = backfill;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const indexed = status && !running && status.remaining === 0;
+
+  const openConfirm = () => { setError(null); setConfirmOpen(true); };
+  const closeConfirm = () => { if (!busy) setConfirmOpen(false); };
+  const confirmReindex = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await reindex();
+      setConfirmOpen(false);
+    } catch (e) {
+      setError(e.message || "Couldn't start the reindex.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="funstats-panel">
+      <h2 className="funstats-panel-title">{title}</h2>
+      {count > 0 && (
+        <div className="funstats-states-count">{count} <span>{countLabel}</span></div>
+      )}
+      {indexed && (
+        <div className="funstats-backfill-done">
+          <Check size={14} aria-hidden="true" />
+          All {status.total.toLocaleString()} journeys geocoded
+        </div>
+      )}
+      <GeoBackfillStatus kind={kind} backfill={backfill} />
+      {(indexed || (running && !status.job?.stopping)) && (
+        <div className="settings-btn-row">
+          {indexed && (
+            <button type="button" className="settings-btn settings-btn-secondary" onClick={openConfirm}>
+              Reindex {kind === 'cities' ? 'Cities' : 'Places'}
+            </button>
+          )}
+          {running && (
+            <button type="button" className="settings-btn settings-btn-secondary" onClick={stop}>
+              Stop
+            </button>
+          )}
+        </div>
+      )}
+
+      <Modal open={confirmOpen} onClose={closeConfirm}>
+        <div className="modal-header rename-header">
+          <RefreshCw size={24} />
+          <h3>Reindex {kind}?</h3>
+        </div>
+        <div className="modal-body">
+          <p>
+            This clears the {kind} saved for all {status?.total.toLocaleString()} journeys and geocodes them again
+            from scratch. It runs in the background and you can stop it at any time.
+          </p>
+          {error && <div className="funstats-modal-error">{error}</div>}
+        </div>
+        <div className="modal-buttons">
+          <button className="modal-btn modal-btn-cancel" onClick={closeConfirm} disabled={busy}>Cancel</button>
+          <button className={`modal-btn modal-btn-confirm${busy ? ' loading' : ''}`} onClick={confirmReindex} disabled={busy}>
+            <span className="btn-text">Reindex</span>
+            <span className="btn-loader" />
+          </button>
+        </div>
+      </Modal>
+    </section>
+  );
+}
+
 function GeoBackfillStatus({ kind, backfill }) {
-  const { status, running, start, stop, reindex } = backfill;
-  if (!status) return null;
+  const { status, running, start } = backfill;
+  if (!status || (!running && status.remaining === 0)) return null;
   const label = kind === 'cities' ? 'Cities' : 'Places';
   const { job } = status;
-
-  if (!running && status.remaining === 0) {
-    return (
-      <button className="funstats-reindex-btn" onClick={reindex}>
-        Reindex {label}
-      </button>
-    );
-  }
 
   const current = job?.current;
   const partial = current?.points > 0 ? current.pointsDone / current.points : 0;
@@ -260,18 +328,13 @@ function GeoBackfillStatus({ kind, backfill }) {
       <div className="funstats-challenge-bar-wrap">
         <div className="funstats-challenge-bar" style={{ width: `${pct}%` }} />
       </div>
-      {running && (
-        <>
-          {detail && <div className="funstats-backfill-detail">{detail}</div>}
-          {!job.stopping && (
-            <button className="funstats-reindex-btn" onClick={stop}>Stop</button>
-          )}
-        </>
-      )}
+      {running && detail && <div className="funstats-backfill-detail">{detail}</div>}
       {!running && (
-        <button className="funstats-backfill-btn" onClick={start}>
-          Compute {label}
-        </button>
+        <div className="settings-btn-row">
+          <button type="button" className="settings-btn settings-btn-primary" onClick={start}>
+            Compute {label}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -655,23 +718,23 @@ export default function FunStats() {
           )}
 
           {(data.citiesPassed?.length > 0 || citiesBackfill.running || citiesBackfill.status?.remaining > 0) && (
-            <section className="funstats-panel">
-              <h2 className="funstats-panel-title">Cities Passed Through</h2>
-              {data.citiesPassed?.length > 0 && (
-                <div className="funstats-states-count">{data.citiesPassed.length} <span>cities</span></div>
-              )}
-              <GeoBackfillStatus kind="cities" backfill={citiesBackfill} />
-            </section>
+            <GeoPanel
+              kind="cities"
+              title="Cities Passed Through"
+              count={data.citiesPassed?.length}
+              countLabel="cities"
+              backfill={citiesBackfill}
+            />
           )}
 
           {(data.uniquePlaces?.length > 0 || placesBackfill.running || placesBackfill.status?.remaining > 0) && (
-            <section className="funstats-panel">
-              <h2 className="funstats-panel-title">Unique Places</h2>
-              {data.uniquePlaces?.length > 0 && (
-                <div className="funstats-states-count">{data.uniquePlaces.length} <span>unique places you&apos;ve visited</span></div>
-              )}
-              <GeoBackfillStatus kind="places" backfill={placesBackfill} />
-            </section>
+            <GeoPanel
+              kind="places"
+              title="Unique Places"
+              count={data.uniquePlaces?.length}
+              countLabel="unique places you've visited"
+              backfill={placesBackfill}
+            />
           )}
 
           {data.monthlyChart?.length > 0 && (
