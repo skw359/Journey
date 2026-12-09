@@ -59,7 +59,6 @@ export default function Settings() {
   // Without a section, wide screens show the first one; narrow screens show only the menu.
   const section = sectionId ? sections.find(s => s.id === sectionId) : sections[0];
 
-  // The content fades out, swaps to the new section, then fades back in; the menu updates at once.
   const [shownId, setShownId] = useState(section?.id);
   const fading = Boolean(section) && section.id !== shownId;
 

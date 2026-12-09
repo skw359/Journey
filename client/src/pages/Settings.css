@@ -4,8 +4,6 @@
   box-sizing: border-box;
 }
 
-/* ---------- Layout: menu on the left, the chosen section on the right ---------- */
-
 .settings-layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 760px);
@@ -175,8 +173,6 @@
   gap: 20px;
 }
 
-/* ---------- Cards ---------- */
-
 .settings-panel {
   padding: 24px;
   border: 1px solid var(--bg-tertiary);
@@ -299,8 +295,6 @@
   overflow-wrap: anywhere;
 }
 
-/* ---------- Account ---------- */
-
 .settings-profile-card {
   padding: 28px;
 }
@@ -330,8 +324,6 @@
   align-self: flex-start;
   margin-left: auto;
 }
-
-/* ---------- Appearance ---------- */
 
 .settings-theme-options {
   display: grid;
@@ -494,8 +486,6 @@
   outline-offset: 1px;
 }
 
-/* ---------- Devices ---------- */
-
 .settings-steps {
   display: flex;
   flex-direction: column;
@@ -528,8 +518,6 @@
   font-size: 0.75rem;
   font-weight: 700;
 }
-
-/* ---------- Data & storage ---------- */
 
 .settings-usage-total {
   display: flex;
@@ -1145,7 +1133,7 @@ select.settings-input {
   font-size: 0.84rem;
 }
 
-/* Narrow screens: /settings is the menu, and each section opens on its own. */
+/* Narrow screens: /settings shows only the menu. */
 @media (max-width: 860px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);

@@ -1,5 +1,3 @@
-// Building blocks shared by the settings sections.
-
 // Label stays in layout (hidden) while loading so the button keeps its size.
 export function BtnLabel({ loading, children }) {
   return (
