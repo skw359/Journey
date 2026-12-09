@@ -64,7 +64,7 @@ test('weather never sends the exact start point to a third party', { skip: h.ski
         h.outbound.calls.length = 0;
         const journey = await uploadAndWait();
         assert.equal(journey.weather.location, 'New York, NY');
-        const weatherCalls = thirdParty().filter((u) => u.includes('historical-forecast'));
+        const weatherCalls = thirdParty().filter((u) => u.includes('historical-forecast') && !u.includes('hPa'));
         assert.equal(weatherCalls.length, 1);
         assert.match(weatherCalls[0], /latitude=40\.7143&longitude=-74\.006/);
         assert.ok(thirdParty().every((u) => !leaksExactPoint(u)), thirdParty().join('\n'));
@@ -117,6 +117,23 @@ test('weather never sends the exact start point to a third party', { skip: h.ski
         assert.ok(call);
         assert.ok(!leaksExactPoint(call), call);
         assert.equal((await owner.get('/api/settings/weather/sounding?lat=1&lon=2&time=x')).status, 400);
+    });
+
+    await t.test('the sounding is stored at upload, so opening it needs no lookup', async () => {
+        const level = Object.fromEntries(['temperature', 'relative_humidity', 'wind_speed', 'wind_direction']
+            .map((v) => [`${v}_1000hPa`, [50]]));
+        forecast.hourly = { ...forecast.hourly, ...level };
+        h.outbound.calls.length = 0;
+        const journey = await uploadAndWait();
+        for (let i = 0; i < 50 && !thirdParty().some((u) => u.includes('hPa')); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        h.outbound.calls.length = 0;
+        const res = await owner.get(`/api/settings/weather/sounding?routeId=${journey.id}`);
+        assert.equal(res.status, 200);
+        assert.equal(res.data.levels[0].pressure, 1000);
+        assert.equal(thirdParty().length, 0, thirdParty().join('\n'));
     });
 
     await t.test('turning weather off stops every lookup', async () => {

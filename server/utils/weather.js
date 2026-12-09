@@ -73,11 +73,12 @@ async function getWeatherConfig() {
 
     const { pool } = require('../db');
     const { rows } = await pool.query(
-        "SELECT key, value FROM app_config WHERE key IN ('weather_enabled', 'weather_provider', 'weather_api_key', 'weather_custom_url')"
+        "SELECT key, value FROM app_config WHERE key IN ('weather_enabled', 'weather_provider', 'weather_api_key', 'weather_custom_url', 'weather_sounding_enabled')"
     );
-    const config = { enabled: true, provider: 'open-meteo', apiKey: '', customUrl: '' };
+    const config = { enabled: true, provider: 'open-meteo', apiKey: '', customUrl: '', soundingEnabled: true };
     for (const row of rows) {
         if (row.key === 'weather_enabled') config.enabled = row.value !== 'false';
+        if (row.key === 'weather_sounding_enabled') config.soundingEnabled = row.value !== 'false';
         if (row.key === 'weather_provider') config.provider = row.value || 'open-meteo';
         if (row.key === 'weather_api_key') config.apiKey = row.value || '';
         if (row.key === 'weather_custom_url') config.customUrl = row.value || '';
@@ -370,37 +371,72 @@ async function fetchWeatherForLocation(location, startTime) {
     return weather;
 }
 
+// A lookup that fails outright (timeout, provider down) is retried; "no data" is not.
+const RETRY_DELAYS_MS = [60_000, 10 * 60_000];
+
+async function withRetries(what, fn) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (err) {
+            if (attempt >= RETRY_DELAYS_MS.length) throw err;
+            log.warn(`${what} failed, retrying: ${err.message}`);
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]).unref());
+        }
+    }
+}
+
+/** Weather and sounding for a new journey, stored on it so they never wait on a click. */
 async function fetchAndStoreWeather(userId, routeId, lat, lon, startTime) {
-    const { withTenantClient } = require('../db');
-
+    let location = null;
     try {
-        const config = await getWeatherConfig();
-        if (!config.enabled) return;
-        const location = await resolveWeatherLocation(Number(lat), Number(lon));
-        const weather = await fetchWeatherForLocation(location, startTime);
-        if (!weather) return;
-
-        await withTenantClient(userId, async (db) => {
-            await db.query(`
-                UPDATE routes SET
-                    weather_temp = $1, weather_feels_like = $2,
-                    weather_humidity = $3, weather_wind_speed = $4,
-                    weather_wind_dir = $5,
-                    weather_condition = $6, weather_description = $7,
-                    weather_icon = $8,
-                    weather_city = $10, weather_lat = $11, weather_lon = $12
-                WHERE id = $9
-            `, [
-                weather.temp, weather.feelsLike, weather.humidity,
-                weather.windSpeed, weather.windDir ?? null,
-                weather.condition, weather.description,
-                weather.icon, routeId,
-                location.city, location.lat, location.lon,
-            ]);
-        });
+        location = await withRetries(`weather for journey #${routeId}`,
+            () => storeWeather(userId, routeId, lat, lon, startTime));
     } catch (err) {
         log.error(`could not fetch/store for journey #${routeId}`, err);
     }
+    if (!location) return;
+
+    try {
+        const config = await getWeatherConfig();
+        if (!config.enabled || !config.soundingEnabled) return;
+        const sounding = await withRetries(`sounding for journey #${routeId}`,
+            () => fetchSounding(location.lat, location.lon, startTime));
+        if (!sounding?.levels?.length) return;
+        const { queryTenant } = require('../db');
+        await queryTenant(userId, 'UPDATE routes SET sounding_data = $1 WHERE id = $2', [JSON.stringify(sounding), routeId]);
+    } catch (err) {
+        log.error(`could not fetch/store sounding for journey #${routeId}`, err);
+    }
+}
+
+// Returns the weather location, or null when weather is off or the start is unusable.
+async function storeWeather(userId, routeId, lat, lon, startTime) {
+    const { withTenantClient } = require('../db');
+    const config = await getWeatherConfig();
+    if (!config.enabled) return null;
+    const location = await resolveWeatherLocation(Number(lat), Number(lon));
+    if (!location) return null;
+    const weather = await fetchWeatherForLocation(location, startTime);
+    if (!weather) return location;
+
+    await withTenantClient(userId, (db) => db.query(`
+        UPDATE routes SET
+            weather_temp = $1, weather_feels_like = $2,
+            weather_humidity = $3, weather_wind_speed = $4,
+            weather_wind_dir = $5,
+            weather_condition = $6, weather_description = $7,
+            weather_icon = $8,
+            weather_city = $10, weather_lat = $11, weather_lon = $12
+        WHERE id = $9
+    `, [
+        weather.temp, weather.feelsLike, weather.humidity,
+        weather.windSpeed, weather.windDir ?? null,
+        weather.condition, weather.description,
+        weather.icon, routeId,
+        location.city, location.lat, location.lon,
+    ]));
+    return location;
 }
 
 // A journey's stored weather location, resolved (and stored) when missing.
