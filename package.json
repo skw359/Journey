@@ -29,6 +29,6 @@
     "unzipper": "^0.12.5"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^10.1.0"
   }
 }
