@@ -123,13 +123,24 @@ test('predictive journey naming', { skip: h.skipReason() }, async (t) => {
 
         assert.equal((await other.post('/api/routes/name-suggestions/apply', { json: { accept: 'all' } })).status, 400);
         const [take, refuse, later] = found;
+
+        const row = async (id) => (await pool.query(
+            `SELECT name, name_source, predicted_name FROM ${otherSchema}.routes WHERE id = $1`, [id]
+        )).rows[0];
+
+        // The predictive naming setting covers suggestions too.
+        await other.put('/api/settings/naming', { json: { predictiveNaming: false } });
+        assert.deepEqual((await other.get('/api/routes/name-suggestions')).data, { suggestions: [], disabled: true });
+        const refused = await other.post('/api/routes/name-suggestions/apply', { json: { accept: [{ id: take.id, name: take.name }] } });
+        assert.equal(refused.status, 409);
+        assert.equal((await row(take.id)).name_source, 'default');
+        await other.put('/api/settings/naming', { json: { predictiveNaming: true } });
+        assert.equal((await suggestions()).length, found.length);
+
         const applied = await other.post('/api/routes/name-suggestions/apply', {
             json: { accept: [{ id: take.id, name: take.name }], dismiss: [{ id: refuse.id, name: refuse.name }] },
         });
         assert.deepEqual(applied.data, { named: 1, dismissed: 1 });
-        const row = async (id) => (await pool.query(
-            `SELECT name, name_source, predicted_name FROM ${otherSchema}.routes WHERE id = $1`, [id]
-        )).rows[0];
         assert.deepEqual(await row(take.id), { name: 'Climbing gym', name_source: 'predicted', predicted_name: 'Climbing gym' });
         assert.equal((await row(refuse.id)).name_source, 'default');
         assert.equal((await row(refuse.id)).predicted_name, 'Climbing gym');

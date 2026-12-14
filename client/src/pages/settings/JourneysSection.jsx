@@ -41,17 +41,17 @@ export default function JourneysSection() {
       >
         <ToggleRow
           id="predictive-naming-toggle"
-          title="Name new journeys automatically"
+          title="Name journeys automatically"
           detail={enabled
-            ? 'A new journey takes the name you gave similar ones, once you have named at least two. When Journey isn\'t sure, it keeps the dated name. Renaming a journey teaches it for next time.'
-            : 'New journeys keep their dated name until you rename them.'}
+            ? 'A new journey takes the name you gave similar ones, once you have named at least two, and older journeys get suggestions below. When Journey isn\'t sure, it keeps the dated name. Renaming a journey teaches it for next time.'
+            : 'Journeys keep their dated name until you rename them, and older journeys get no suggestions.'}
           checked={enabled}
           onChange={handleToggle}
           disabled={!loaded || saving}
         />
         {error && <div className="settings-inline-error">{error}</div>}
       </SettingsCard>
-      <NameSuggestionsCard />
+      {loaded && enabled && <NameSuggestionsCard />}
     </>
   );
 }

@@ -8,7 +8,7 @@ const { visibleSql } = require('../utils/visibility');
 const { statsFromTrack, mergeTracksByTime, trackFromRow } = require('../utils/journeyStats');
 const { insertRoute, insertWaypoints, insertPhotoRow, fallbackTravelMode } = require('../utils/routeRecords');
 const { journeyDate, journeyName } = require('../utils/journeyIngest');
-const { NAME_SOURCE, DEFAULT_NAME_PATTERN, suggestNames } = require('../utils/namePrediction');
+const { NAME_SOURCE, DEFAULT_NAME_PATTERN, predictiveNamingEnabled, suggestNames } = require('../utils/namePrediction');
 const { refreshDerivedSoon } = require('../utils/journeyDerived');
 const { parseTimeZone } = require('../utils/timeZone');
 const log = require('../utils/logger').scope('journeys');
@@ -200,9 +200,13 @@ geoBackfillRoutes('places');
 const MAX_SUGGESTION_CHANGES = 5000;
 
 // GET /api/routes/name-suggestions — dated journeys that look like ones the user named
+// (none, with disabled: true, while predictive naming is off)
 router.get('/name-suggestions', webOnly, async (req, res) => {
     try {
-        const suggestions = await withTenantClient(req.userId, (db) => suggestNames(db, { minMiles: MIN_ROUTE_MILES }));
+        const suggestions = await withTenantClient(req.userId, async (db) => (
+            await predictiveNamingEnabled(db, req.userId) ? suggestNames(db, { minMiles: MIN_ROUTE_MILES }) : null
+        ));
+        if (!suggestions) return res.json({ suggestions: [], disabled: true });
         res.json({
             suggestions: suggestions.map(({ route, name, confidence, support }) => ({
                 id: route.id,
@@ -243,6 +247,9 @@ router.post('/name-suggestions/apply', webOnly, express.json({ limit: '1mb' }), 
     const stillDated = `r.predicted_name IS NULL AND (r.name_source = 'default' OR (r.name_source IS NULL AND r.name ~ $3))`;
     try {
         const result = await withTenantTransaction(req.userId, async (db) => {
+            if (!(await predictiveNamingEnabled(db, req.userId))) {
+                throw new HttpError(409, 'Predictive naming is off; turn it on in Settings to use suggestions');
+            }
             const apply = async (items, setSql) => (items.length === 0 ? 0 : (await db.query(
                 `UPDATE routes r SET ${setSql}
                  FROM unnest($1::text[], $2::text[]) AS u(id, name)
@@ -256,6 +263,7 @@ router.post('/name-suggestions/apply', webOnly, express.json({ limit: '1mb' }), 
         });
         res.json(result);
     } catch (err) {
+        if (err instanceof HttpError) return sendHttpError(res, err);
         log.error('POST /api/routes/name-suggestions/apply error:', err);
         res.status(500).json({ error: 'Failed to apply name suggestions' });
     }
