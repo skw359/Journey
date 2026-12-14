@@ -91,4 +91,56 @@ test('predictive journey naming', { skip: h.skipReason() }, async (t) => {
         assert.equal(res.data.route.nameSource, 'default');
         assert.equal((await owner.post('/api/routes/journey-missing/name/reset', { json: {} })).status, 404);
     });
+
+    await t.test('older dated journeys get suggestions to accept or turn down', async () => {
+        const other = await h.registerInvited(origin, owner, 'walker');
+        const otherSchema = require('../db').tenantSchemaForUser(other.user.id);
+        const upload = async (opts = {}) => {
+            day += 1;
+            const start = Date.UTC(2026, 3, 1 + day, 22, 30);
+            const res = await h.uploadJourney(other, h.journeyZip(h.lineRows({ start, lat: 34.05, lon: -118.25, ...opts })));
+            assert.equal(res.status, 201, res.text);
+            return res.data;
+        };
+        const trips = [];
+        for (let i = 0; i < 5; i++) trips.push(await upload());
+        const elsewhere = await upload({ lat: 34.4, lon: -118.9 });
+        const suggestions = async () => {
+            const res = await other.get('/api/routes/name-suggestions');
+            assert.equal(res.status, 200, res.text);
+            return res.data.suggestions;
+        };
+
+        assert.deepEqual(await suggestions(), [], 'nothing named yet');
+        for (const trip of trips.slice(0, 2)) {
+            assert.equal((await other.patch(`/api/routes/${trip.id}/name`, { json: { newName: 'Climbing gym' } })).status, 200);
+        }
+
+        const found = await suggestions();
+        assert.deepEqual(found.map((s) => s.id).sort(), trips.slice(2).map((t) => t.id).sort());
+        assert.ok(found.every((s) => s.name === 'Climbing gym' && s.currentName.startsWith('Journey - ') && s.confidence >= 0.7));
+        assert.ok(!found.some((s) => s.id === elsewhere.id));
+
+        assert.equal((await other.post('/api/routes/name-suggestions/apply', { json: { accept: 'all' } })).status, 400);
+        const [take, refuse, later] = found;
+        const applied = await other.post('/api/routes/name-suggestions/apply', {
+            json: { accept: [{ id: take.id, name: take.name }], dismiss: [{ id: refuse.id, name: refuse.name }] },
+        });
+        assert.deepEqual(applied.data, { named: 1, dismissed: 1 });
+        const row = async (id) => (await pool.query(
+            `SELECT name, name_source, predicted_name FROM ${otherSchema}.routes WHERE id = $1`, [id]
+        )).rows[0];
+        assert.deepEqual(await row(take.id), { name: 'Climbing gym', name_source: 'predicted', predicted_name: 'Climbing gym' });
+        assert.equal((await row(refuse.id)).name_source, 'default');
+        assert.equal((await row(refuse.id)).predicted_name, 'Climbing gym');
+        // The turned-down suggestion also counts against the name for the identical trip.
+        assert.deepEqual(await suggestions(), []);
+
+        // Only still-dated journeys change.
+        const again = await other.post('/api/routes/name-suggestions/apply', {
+            json: { accept: [{ id: refuse.id, name: 'Climbing gym' }, { id: later.id, name: 'Climbing gym' }] },
+        });
+        assert.deepEqual(again.data, { named: 1, dismissed: 0 });
+        assert.equal((await row(refuse.id)).name_source, 'default');
+    });
 });

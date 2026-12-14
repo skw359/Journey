@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { getNamingSettings, updateNamingSettings } from '../../api/settings';
 import { SettingsCard, ToggleRow } from './parts';
+import NameSuggestionsCard from './NameSuggestionsCard';
 
 export default function JourneysSection() {
   const [enabled, setEnabled] = useState(true);
@@ -31,23 +32,26 @@ export default function JourneysSection() {
   };
 
   return (
-    <SettingsCard
-      icon={Sparkles}
-      title="Predictive naming"
-      description="Saved to your account."
-      status={loaded ? { label: enabled ? 'On' : 'Off', on: enabled } : null}
-    >
-      <ToggleRow
-        id="predictive-naming-toggle"
-        title="Name new journeys automatically"
-        detail={enabled
-          ? 'A new journey takes the name you gave similar ones, once you have named at least two. When Journey isn\'t sure, it keeps the dated name. Renaming a journey teaches it for next time.'
-          : 'New journeys keep their dated name until you rename them.'}
-        checked={enabled}
-        onChange={handleToggle}
-        disabled={!loaded || saving}
-      />
-      {error && <div className="settings-inline-error">{error}</div>}
-    </SettingsCard>
+    <>
+      <SettingsCard
+        icon={Sparkles}
+        title="Predictive naming"
+        description="Saved to your account."
+        status={loaded ? { label: enabled ? 'On' : 'Off', on: enabled } : null}
+      >
+        <ToggleRow
+          id="predictive-naming-toggle"
+          title="Name new journeys automatically"
+          detail={enabled
+            ? 'A new journey takes the name you gave similar ones, once you have named at least two. When Journey isn\'t sure, it keeps the dated name. Renaming a journey teaches it for next time.'
+            : 'New journeys keep their dated name until you rename them.'}
+          checked={enabled}
+          onChange={handleToggle}
+          disabled={!loaded || saving}
+        />
+        {error && <div className="settings-inline-error">{error}</div>}
+      </SettingsCard>
+      <NameSuggestionsCard />
+    </>
   );
 }

@@ -90,10 +90,10 @@ function median(values) {
 }
 
 function flatDistance(a, b) {
-    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 }
 
-// n points evenly spaced along the path, in local meters.
+// n points evenly spaced along the path, in local meters, flat [x0, y0, x1, y1, …].
 function resample(points, refLat, n) {
     const k = Math.cos(refLat * Math.PI / 180);
     const xy = points.map((p) => [p[1] * M_PER_DEG_LON * k, p[0] * M_PER_DEG_LAT]);
@@ -101,34 +101,42 @@ function resample(points, refLat, n) {
     for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + flatDistance(xy[i - 1], xy[i]));
     const total = cum[cum.length - 1];
     if (!(total > 0)) return null;
-    const out = [];
+    const out = new Float64Array(n * 2);
     let j = 1;
     for (let i = 0; i < n; i++) {
         const target = (total * i) / (n - 1);
         while (j < xy.length - 1 && cum[j] < target) j++;
         const seg = cum[j] - cum[j - 1];
         const t = seg > 0 ? clamp((target - cum[j - 1]) / seg, 0, 1) : 0;
-        out.push([xy[j - 1][0] + t * (xy[j][0] - xy[j - 1][0]), xy[j - 1][1] + t * (xy[j][1] - xy[j - 1][1])]);
+        out[i * 2] = xy[j - 1][0] + t * (xy[j][0] - xy[j - 1][0]);
+        out[i * 2 + 1] = xy[j - 1][1] + t * (xy[j][1] - xy[j - 1][1]);
     }
     return { shape: out, lengthM: total };
 }
 
-function pointToSegment(p, a, b) {
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const len2 = dx * dx + dy * dy;
-    const t = len2 > 0 ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2, 0, 1) : 0;
-    return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
-}
-
-function meanDistanceToPath(points, path) {
+// Mean distance from each point of `a` to the polyline `b`; both flat [x0, y0, x1, y1, …].
+function meanDistanceToPath(a, b) {
     let sum = 0;
-    for (const p of points) {
+    for (let i = 0; i < a.length; i += 2) {
+        const px = a[i];
+        const py = a[i + 1];
         let best = Infinity;
-        for (let i = 1; i < path.length; i++) best = Math.min(best, pointToSegment(p, path[i - 1], path[i]));
-        sum += best;
+        for (let j = 2; j < b.length; j += 2) {
+            const ax = b[j - 2];
+            const ay = b[j - 1];
+            const dx = b[j] - ax;
+            const dy = b[j + 1] - ay;
+            const len2 = dx * dx + dy * dy;
+            let t = len2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const ex = ax + t * dx - px;
+            const ey = ay + t * dy - py;
+            const d2 = ex * ex + ey * ey;
+            if (d2 < best) best = d2;
+        }
+        sum += Math.sqrt(best);
     }
-    return sum / points.length;
+    return sum / (a.length / 2);
 }
 
 // Symmetric and direction-free: the same loop walked either way matches.
@@ -219,15 +227,17 @@ function similarity(q, h, place = DEFAULT_PLACE) {
     const length = q.lengthM > 0 && h.lengthM > 0
         ? gauss(Math.log(q.lengthM / h.lengthM), q.loop ? TUNING.loopLengthSigma : TUNING.lengthSigma)
         : TUNING.unknownFactor;
-    // From another origin the route and length differ anyway; the start term already counts that.
-    const path = q.loop ? routeFactor(q, h) * length : 1 - sameOrigin * (1 - routeFactor(q, h) * length);
     let hour = TUNING.unknownFactor;
     if (q.hour != null && h.hour != null) {
         const diff = Math.abs(q.hour - h.hour);
         hour = TUNING.hourFloor + (1 - TUNING.hourFloor) * gauss(Math.min(diff, 24 - diff), TUNING.hourSigma);
     }
     const day = q.weekend == null || h.weekend == null || q.weekend === h.weekend ? 1 : TUNING.otherDayType;
-    return end * start * path * hour * day * mode;
+    const rest = end * start * hour * day * mode;
+    if (rest < 0.01) return 0; // skip the route comparison, the costly part
+    // From another origin the route and length differ anyway; the start term already counts that.
+    const path = q.loop ? routeFactor(q, h) * length : 1 - sameOrigin * (1 - routeFactor(q, h) * length);
+    return rest * path;
 }
 
 function recency(queryMs, exampleMs) {
@@ -236,12 +246,22 @@ function recency(queryMs, exampleMs) {
     return 0.5 ** (ageDays / TUNING.halfLifeDays);
 }
 
+const featureCache = new WeakMap();
+
+function cachedFeatures(row, refLat) {
+    let byBand = featureCache.get(row);
+    if (!byBand) featureCache.set(row, (byBand = new Map()));
+    if (!byBand.has(refLat)) byBand.set(refLat, journeyFeatures(row, refLat));
+    return byBand.get(refLat);
+}
+
 /**
  * Every name the user's `history` (route rows with name, name_source, predicted_name and a
  * `path`) offers for `journey`, best first: [{ name, score, support, veto, confidence }].
  */
 function rankNames(journey, history) {
-    const refLat = Number(journey.end_lat);
+    // Shapes are compared in a flat projection; banding its latitude lets rows reuse features.
+    const refLat = Math.round(Number(journey.end_lat) * 4) / 4;
     const q = journeyFeatures(journey, refLat);
     if (!q) return [];
 
@@ -249,7 +269,7 @@ function rankNames(journey, history) {
     for (const row of history) {
         if (row.id != null && row.id === journey.id) continue;
         const evidence = evidenceOf(row);
-        const features = evidence && journeyFeatures(row, refLat);
+        const features = evidence && cachedFeatures(row, refLat);
         if (!features) continue;
         examples.push({ ...evidence, key: evidence.label === null ? null : labelKey(evidence.label), features });
     }
@@ -312,33 +332,104 @@ async function predictiveNamingEnabled(db, userId) {
     return rows[0]?.predictive_naming !== false;
 }
 
+// Rows that can carry evidence (evidenceOf has the final say); $1 is DEFAULT_NAME.
+const EVIDENCE_SQL = `
+    SELECT r.id, r.name, r.name_source, r.predicted_name, r.start_lat, r.start_lon, r.end_lat, r.end_lon,
+           r.start_time, r.distance, r.travel_mode, d.overview AS path
+    FROM routes r
+    LEFT JOIN route_derived d ON d.route_id = r.id
+    WHERE r.start_lat IS NOT NULL AND r.end_lat IS NOT NULL
+      AND (r.name_source IS DISTINCT FROM 'predicted')
+      AND (r.name_source IS DISTINCT FROM 'default' OR r.predicted_name IS NOT NULL)
+      AND NOT (r.name_source IS NULL AND r.name ~ $1)`;
+
+// The box of end points compared with a journey ending at `lat`, in degrees.
+function searchBox(lat) {
+    return {
+        dLat: TUNING.windowM / M_PER_DEG_LAT,
+        dLon: TUNING.windowM / (M_PER_DEG_LON * Math.max(Math.cos(lat * Math.PI / 180), 0.01)),
+    };
+}
+
 /** Prediction for a new route row (with coordinates), read from the tenant `db`; null if off or unsure. */
 async function predictJourneyName(db, userId, route) {
     if (route.end_lat == null || route.end_lon == null) return null;
     if (!(await predictiveNamingEnabled(db, userId))) return null;
-    const dLat = TUNING.windowM / M_PER_DEG_LAT;
-    const dLon = TUNING.windowM / (M_PER_DEG_LON * Math.max(Math.cos(route.end_lat * Math.PI / 180), 0.01));
-    const { rows } = await db.query(`
-        SELECT r.id, r.name, r.name_source, r.predicted_name, r.start_lat, r.start_lon, r.end_lat, r.end_lon,
-               r.start_time, r.distance, r.travel_mode, d.overview AS path
-        FROM routes r
-        LEFT JOIN route_derived d ON d.route_id = r.id
-        WHERE r.end_lat BETWEEN $1 AND $2 AND r.end_lon BETWEEN $3 AND $4
-          AND r.start_lat IS NOT NULL
-          AND (r.name_source IS DISTINCT FROM 'predicted')
-          AND (r.name_source IS DISTINCT FROM 'default' OR r.predicted_name IS NOT NULL)
-          AND NOT (r.name_source IS NULL AND r.name ~ $6)
+    const { dLat, dLon } = searchBox(route.end_lat);
+    const { rows } = await db.query(`${EVIDENCE_SQL}
+          AND r.end_lat BETWEEN $2 AND $3 AND r.end_lon BETWEEN $4 AND $5
         ORDER BY r.start_time DESC NULLS LAST
-        LIMIT $5
+        LIMIT $6
     `, [
+        DEFAULT_NAME.source,
         route.end_lat - dLat, route.end_lat + dLat, route.end_lon - dLon, route.end_lon + dLon,
-        TUNING.maxExamples, DEFAULT_NAME.source,
+        TUNING.maxExamples,
     ]);
     return predictName({ ...route, path: route.coordinates }, rows);
 }
 
+// Evidence bucketed by end point, so each journey only scans its neighbourhood.
+function evidenceGrid(rows) {
+    const cell = TUNING.windowM / M_PER_DEG_LAT;
+    const cells = new Map();
+    for (const row of rows) {
+        const key = `${Math.floor(row.end_lat / cell)},${Math.floor(row.end_lon / cell)}`;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(row);
+    }
+    return function near(lat, lon) {
+        const { dLat, dLon } = searchBox(lat);
+        const found = [];
+        for (let a = Math.floor((lat - dLat) / cell); a <= Math.floor((lat + dLat) / cell); a++) {
+            for (let o = Math.floor((lon - dLon) / cell); o <= Math.floor((lon + dLon) / cell); o++) {
+                for (const row of cells.get(`${a},${o}`) || []) {
+                    if (Math.abs(row.end_lat - lat) <= dLat && Math.abs(row.end_lon - lon) <= dLon) found.push(row);
+                }
+            }
+        }
+        return found;
+    };
+}
+
+/**
+ * Names for the user's visible journeys that still have their dated name and haven't had a
+ * suggestion turned down: [{ route, name, confidence, support }], newest first.
+ */
+async function suggestNames(db, { minMiles }) {
+    const [{ rows: evidence }, { rows: targets }] = await Promise.all([
+        db.query(EVIDENCE_SQL, [DEFAULT_NAME.source]),
+        db.query(`
+            SELECT r.id, r.name, r.date, r.name_source, r.start_lat, r.start_lon, r.end_lat, r.end_lon,
+                   r.start_time, r.distance, r.duration, r.travel_mode, d.overview AS path
+            FROM routes r
+            LEFT JOIN route_derived d ON d.route_id = r.id
+            WHERE r.start_lat IS NOT NULL AND r.end_lat IS NOT NULL
+              AND (r.distance >= $2 OR r.force_visible = TRUE)
+              AND r.predicted_name IS NULL
+              AND (r.name_source = 'default' OR (r.name_source IS NULL AND r.name ~ $1))
+            ORDER BY r.start_time DESC NULLS LAST
+        `, [DEFAULT_NAME.source, minMiles]),
+    ]);
+    if (evidence.length === 0) return [];
+    const near = evidenceGrid(evidence);
+    const suggestions = [];
+    let slice = Date.now();
+    for (const route of targets) {
+        // A long history is a lot of comparisons; let other requests in between.
+        if (Date.now() - slice > 15) {
+            await new Promise((resolve) => setImmediate(resolve));
+            slice = Date.now();
+        }
+        const candidates = near(route.end_lat, route.end_lon);
+        const prediction = candidates.length ? predictName(route, candidates) : null;
+        if (prediction) suggestions.push({ route, ...prediction });
+    }
+    return suggestions;
+}
+
 module.exports = {
     NAME_SOURCE,
+    DEFAULT_NAME_PATTERN: DEFAULT_NAME.source,
     TUNING,
     isDefaultName,
     nameSourceOf,
@@ -349,4 +440,5 @@ module.exports = {
     predictName,
     predictiveNamingEnabled,
     predictJourneyName,
+    suggestNames,
 };

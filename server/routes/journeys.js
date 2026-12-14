@@ -8,7 +8,7 @@ const { visibleSql } = require('../utils/visibility');
 const { statsFromTrack, mergeTracksByTime, trackFromRow } = require('../utils/journeyStats');
 const { insertRoute, insertWaypoints, insertPhotoRow, fallbackTravelMode } = require('../utils/routeRecords');
 const { journeyDate, journeyName } = require('../utils/journeyIngest');
-const { NAME_SOURCE } = require('../utils/namePrediction');
+const { NAME_SOURCE, DEFAULT_NAME_PATTERN, suggestNames } = require('../utils/namePrediction');
 const { refreshDerivedSoon } = require('../utils/journeyDerived');
 const { parseTimeZone } = require('../utils/timeZone');
 const log = require('../utils/logger').scope('journeys');
@@ -194,6 +194,72 @@ function geoBackfillRoutes(kind) {
 
 geoBackfillRoutes('cities');
 geoBackfillRoutes('places');
+
+// ── Name suggestions for older journeys ───────────────────────────────────
+
+const MAX_SUGGESTION_CHANGES = 5000;
+
+// GET /api/routes/name-suggestions — dated journeys that look like ones the user named
+router.get('/name-suggestions', webOnly, async (req, res) => {
+    try {
+        const suggestions = await withTenantClient(req.userId, (db) => suggestNames(db, { minMiles: MIN_ROUTE_MILES }));
+        res.json({
+            suggestions: suggestions.map(({ route, name, confidence, support }) => ({
+                id: route.id,
+                currentName: route.name,
+                date: route.date,
+                startTime: route.start_time ? route.start_time.toISOString() : null,
+                distance: route.distance != null ? Number(route.distance).toFixed(2) : null,
+                travelMode: route.travel_mode || null,
+                name,
+                confidence: Number(confidence.toFixed(3)),
+                support,
+            })),
+        });
+    } catch (err) {
+        log.error('GET /api/routes/name-suggestions error:', err);
+        res.status(500).json({ error: 'Failed to find name suggestions' });
+    }
+});
+
+function suggestionList(value) {
+    if (value == null) return [];
+    if (!Array.isArray(value)) return null;
+    const ok = value.every((item) => item && typeof item.id === 'string' && item.id
+        && typeof item.name === 'string' && item.name.trim() && item.name.trim().length <= 200);
+    return ok ? value.map((item) => ({ id: item.id, name: item.name.trim() })) : null;
+}
+
+// POST /api/routes/name-suggestions/apply { accept: [{ id, name }], dismiss: [{ id, name }] }
+// Accepted names count as predicted (never as evidence); dismissed ones count against that
+// name nearby. Journeys renamed meanwhile are left alone.
+router.post('/name-suggestions/apply', webOnly, express.json({ limit: '1mb' }), async (req, res) => {
+    const accept = suggestionList(req.body?.accept);
+    const dismiss = suggestionList(req.body?.dismiss);
+    if (!accept || !dismiss) return res.status(400).json({ error: 'accept and dismiss must be lists of { id, name }' });
+    if (accept.length + dismiss.length > MAX_SUGGESTION_CHANGES) {
+        return res.status(400).json({ error: `At most ${MAX_SUGGESTION_CHANGES} suggestions at a time` });
+    }
+    const stillDated = `r.predicted_name IS NULL AND (r.name_source = 'default' OR (r.name_source IS NULL AND r.name ~ $3))`;
+    try {
+        const result = await withTenantTransaction(req.userId, async (db) => {
+            const apply = async (items, setSql) => (items.length === 0 ? 0 : (await db.query(
+                `UPDATE routes r SET ${setSql}
+                 FROM unnest($1::text[], $2::text[]) AS u(id, name)
+                 WHERE r.id = u.id AND ${stillDated}`,
+                [items.map((item) => item.id), items.map((item) => item.name), DEFAULT_NAME_PATTERN]
+            )).rowCount);
+            return {
+                named: await apply(accept, `name = u.name, name_source = '${NAME_SOURCE.PREDICTED}', predicted_name = u.name`),
+                dismissed: await apply(dismiss, `name_source = '${NAME_SOURCE.DEFAULT}', predicted_name = u.name`),
+            };
+        });
+        res.json(result);
+    } catch (err) {
+        log.error('POST /api/routes/name-suggestions/apply error:', err);
+        res.status(500).json({ error: 'Failed to apply name suggestions' });
+    }
+});
 
 // ── Trash / Recently Deleted ──────────────────────────────────────────────
 // Declared before "/:id" so "trash" is never captured as a route id.

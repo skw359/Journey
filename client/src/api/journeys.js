@@ -87,6 +87,28 @@ export async function resetRouteName(id) {
   return data.route;
 }
 
+// Suggested names for journeys that still have their dated name.
+export async function fetchNameSuggestions() {
+  const res = await apiFetch(`${API_BASE}/routes/name-suggestions`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !Array.isArray(data.suggestions)) {
+    throw new Error(data.error || 'Restart the Journey server to see name suggestions.');
+  }
+  return data.suggestions;
+}
+
+// accept/dismiss: [{ id, name }]. Resolves to { named, dismissed }.
+export async function applyNameSuggestions({ accept = [], dismiss = [] }) {
+  const res = await apiFetch(`${API_BASE}/routes/name-suggestions/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ accept, dismiss }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to apply name suggestions');
+  return data;
+}
+
 export async function updateTravelMode(id, travelMode) {
   const res = await apiFetch(`${API_BASE}/routes/${id}/travel-mode`, {
     method: 'PATCH',
