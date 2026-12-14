@@ -21,6 +21,7 @@ const ROUTE_COLUMNS = [
     'weather_city', 'weather_lat', 'weather_lon',
     'sounding_data', 'cities_passed', 'places_passed',
     'force_visible', 'archive_names', 'client_upload_id', 'content_fingerprint',
+    'name_source', 'predicted_name',
 ];
 
 // node-postgres needs JSON columns serialized; snapshots round-trip as parsed JS.

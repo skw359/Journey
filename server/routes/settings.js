@@ -66,6 +66,33 @@ router.put('/units', async (req, res) => {
   }
 });
 
+// Predictive naming (utils/namePrediction.js), per account.
+router.get('/naming', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT predictive_naming FROM users WHERE id = $1', [req.userId]);
+    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json({ predictiveNaming: rows[0].predictive_naming !== false });
+  } catch (err) {
+    log.error('Get naming settings error:', err);
+    res.status(500).json({ error: 'Failed to get naming settings' });
+  }
+});
+
+router.put('/naming', async (req, res) => {
+  const predictiveNaming = req.body?.predictiveNaming;
+  if (typeof predictiveNaming !== 'boolean') {
+    return res.status(400).json({ error: 'predictiveNaming must be true or false' });
+  }
+  try {
+    const result = await pool.query('UPDATE users SET predictive_naming = $1 WHERE id = $2', [predictiveNaming, req.userId]);
+    if (result.rowCount === 0) return res.status(404).json({ error: 'User not found' });
+    res.json({ success: true, predictiveNaming });
+  } catch (err) {
+    log.error('Update naming settings error:', err);
+    res.status(500).json({ error: 'Failed to update naming settings' });
+  }
+});
+
 // GET /api/settings/database — read-only; the connection comes from DATABASE_URL.
 router.get('/database', requireAdmin, (req, res) => {
   try {

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 const { DB_STATEMENT_TIMEOUT_MS, DB_POOL_MAX } = require('./config');
 const { fillMissingTravelModes } = require('./utils/routeRecords');
+const { nameSourceOf } = require('./utils/namePrediction');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -207,6 +208,12 @@ const GLOBAL_MIGRATIONS = [
     name: '2026-10-29-drop-runtime-database-settings',
     async up(db) {
       await db.query("DELETE FROM app_config WHERE key IN ('db_host', 'db_port', 'db_name', 'db_user', 'db_password')");
+    },
+  },
+  {
+    name: '2026-12-13-predictive-naming',
+    async up(db) {
+      await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS predictive_naming BOOLEAN NOT NULL DEFAULT TRUE');
     },
   },
 ];
@@ -454,6 +461,19 @@ const TENANT_MIGRATIONS = [
           ON ${q}.photos(filename);
         CREATE INDEX IF NOT EXISTS ${quoteIdent(`${schema}_idx_photos_poster_filename`)}
           ON ${q}.photos(poster_filename) WHERE poster_filename IS NOT NULL;
+      `);
+    },
+  },
+  {
+    // Where a journey's name came from (utils/namePrediction.js). NULL on older rows: judged by the name.
+    name: '2026-12-13-name-source',
+    async up(db, { schema }) {
+      const q = quoteIdent(schema);
+      await db.query(`
+        ALTER TABLE ${q}.routes ADD COLUMN IF NOT EXISTS name_source TEXT;
+        ALTER TABLE ${q}.routes ADD COLUMN IF NOT EXISTS predicted_name TEXT;
+        CREATE INDEX IF NOT EXISTS ${quoteIdent(`${schema}_idx_routes_end_point`)}
+          ON ${q}.routes(end_lat, end_lon);
       `);
     },
   },
@@ -844,6 +864,7 @@ function toApiRoute(row, waypoints, photos) {
   return {
     id: row.id,
     name: row.name,
+    nameSource: nameSourceOf(row),
     date: row.date,
     distance: row.distance != null ? Number(row.distance).toFixed(2) : null,
     duration: row.duration,

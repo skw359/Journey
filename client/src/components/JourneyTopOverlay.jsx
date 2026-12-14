@@ -1,4 +1,4 @@
-import { Footprints, Bike, Car, Plane, TrainFront, TrainFrontTunnel, Pencil, Merge, Trash2, Undo2, RotateCcw, Ruler, MapPin, Route, Clock, Gauge, Zap } from 'lucide-react';
+import { Footprints, Bike, Car, Plane, TrainFront, TrainFrontTunnel, Pencil, Merge, Trash2, Undo2, RotateCcw, Ruler, MapPin, Route, Clock, Gauge, Zap, Sparkles } from 'lucide-react';
 import { TravelModeIcon } from './TravelModeBadge';
 import { getTravelModeLabel } from '../utils/travelModes';
 import { useUnits } from '../context/UnitsContext';
@@ -150,6 +150,15 @@ export default function JourneyTopOverlay({
 
         <div className="jto-title-row">
           <h1 className="jto-title">{route.name}</h1>
+          {route.nameSource === 'predicted' && (
+            <span
+              className="jto-predicted"
+              title="Named automatically from journeys like this one. Rename it if it's wrong, and Journey will learn."
+              aria-label="Named automatically"
+            >
+              <Sparkles size={15} strokeWidth={2} aria-hidden="true" />
+            </span>
+          )}
           {onRename && (
             <button className="jto-icon-btn jto-title-edit" onClick={onRename} title="Rename Journey">
               <Pencil size={16} />

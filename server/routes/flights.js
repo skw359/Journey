@@ -177,6 +177,7 @@ router.post('/import', express.json(), async (req, res) => {
         await withTenantTransaction(req.userId, (db) => insertRoute(db, {
             id: routeData.id,
             name: routeData.name,
+            name_source: name ? 'user' : 'default',
             date: routeData.date,
             distance: routeData.distance,
             duration: routeData.duration,

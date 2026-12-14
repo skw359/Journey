@@ -1,6 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Pencil, AlertCircle, X, Merge, Plane } from 'lucide-react';
+import { Pencil, AlertCircle, X, Merge, Plane, Sparkles } from 'lucide-react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
 import FilterBar from '../components/FilterBar';
@@ -14,7 +14,7 @@ import JourneyStage from '../components/JourneyStage';
 import JourneyDetails from '../components/JourneyDetails';
 import FlightImportModal from '../components/FlightImportModal';
 import DateSearchChip from '../components/DateSearchChip';
-import { fetchRoutes, fetchRouteDetail, fetchRouteMedia, deleteRoute, renameRoute, updateTravelMode as apiUpdateTravelMode, uploadPhotos as apiUploadPhotos, deletePhoto as apiDeletePhoto, deleteDataPoint, combineJourneys, undoCombine } from '../api/journeys';
+import { fetchRoutes, fetchRouteDetail, fetchRouteMedia, deleteRoute, renameRoute, resetRouteName, updateTravelMode as apiUpdateTravelMode, uploadPhotos as apiUploadPhotos, deletePhoto as apiDeletePhoto, deleteDataPoint, combineJourneys, undoCombine } from '../api/journeys';
 import { createLruCache, ROUTE_CACHE_LIMITS } from '../utils/lruCache';
 import { formatTime } from '../utils/formatters';
 import { isVideo, isViewable, previewFilename, coverFilename, describeFiles, describeMedia } from '../utils/media';
@@ -293,10 +293,11 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
 
     const newName = renameValue.trim();
     const oldName = currentRoute.name;
+    const oldNameSource = currentRoute.nameSource;
 
     setCurrentRoute(prev => {
       if (!prev || prev.id !== currentRouteId) return prev;
-      const updated = { ...prev, name: newName };
+      const updated = { ...prev, name: newName, nameSource: 'user' };
       cacheRouteDetail(updated);
       return updated;
     });
@@ -313,11 +314,32 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
       toast.error('Failed to rename journey');
       setCurrentRoute(prev => {
         if (!prev || prev.id !== currentRouteId) return prev;
-        const reverted = { ...prev, name: oldName };
+        const reverted = { ...prev, name: oldName, nameSource: oldNameSource };
         cacheRouteDetail(reverted);
         return reverted;
       });
       setAllRoutes(prev => prev.map(r => r.id === currentRouteId ? { ...r, name: oldName } : r));
+    }
+  };
+
+  // Removing a predicted name tells the server the guess was wrong.
+  const handleResetName = async () => {
+    if (!currentRouteId) return;
+    const routeId = currentRouteId;
+    setRenameModalOpen(false);
+    try {
+      const route = await resetRouteName(routeId);
+      setCurrentRoute(prev => {
+        if (!prev || prev.id !== routeId) return prev;
+        const updated = { ...prev, name: route.name, nameSource: route.nameSource };
+        cacheRouteDetail(updated);
+        return updated;
+      });
+      setAllRoutes(prev => prev.map(r => r.id === routeId ? { ...r, name: route.name } : r));
+      toast.success('Name removed');
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message || 'Could not remove the name');
     }
   };
 
@@ -805,6 +827,15 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
         </div>
         <div className="modal-body">
           <p>Enter a new name for this journey.</p>
+          {currentRoute?.nameSource === 'predicted' && (
+            <p className="rename-predicted-note">
+              <Sparkles size={14} aria-hidden="true" />
+              <span>
+                Named automatically from journeys like this one. Renaming it teaches Journey for next time.{' '}
+                <button type="button" className="rename-predicted-remove" onClick={handleResetName}>Remove this name</button>
+              </span>
+            </p>
+          )}
           <input
             type="text"
             className="modern-input"

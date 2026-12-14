@@ -21,6 +21,7 @@ const { IngestError, parseJourneyUpload, journeyName, journeyDate } = require('.
 const { insertRoute, insertWaypoints } = require('../utils/routeRecords');
 const { refreshDerivedSoon } = require('../utils/journeyDerived');
 const { parseTimeZone } = require('../utils/timeZone');
+const { NAME_SOURCE, nameSourceOf, predictJourneyName } = require('../utils/namePrediction');
 const log = require('../utils/logger').scope('upload');
 
 const PARSE_TIMEOUT_MS = 60 * 1000;
@@ -51,6 +52,7 @@ function routeFromUpload({ stats, routeId, source, archiveName, clientUploadId, 
     return {
         id: routeId,
         name: journeyName(start, timeZone),
+        name_source: NAME_SOURCE.DEFAULT,
         date: journeyDate(start, timeZone),
         distance: stats.distance,
         duration: stats.duration,
@@ -88,6 +90,7 @@ function savedResponse(route, waypoints, { duplicate = false } = {}) {
         ...(duplicate ? { duplicate: true } : {}),
         id: route.id,
         name: route.name,
+        nameSource: route.name_source || nameSourceOf(route),
         date: route.date,
         distance: Number(route.distance).toFixed(2),
         duration: route.duration,
@@ -291,6 +294,17 @@ router.post('/', acceptJourneyFile, async (req, res) => {
         }
         log.warn(`journey rejected · ${rejection.note} → Trash`);
         return res.status(200).json(trashedResponse({ reason: rejection.reason, totalMiles: stats.totalMiles }));
+    }
+
+    // Best effort: a failed prediction keeps the default name.
+    const prediction = await withTenantClient(req.userId, (db) => predictJourneyName(db, req.userId, route))
+        .catch((err) => {
+            log.scope('naming').error('prediction failed', err);
+            return null;
+        });
+    if (prediction) {
+        Object.assign(route, { name: prediction.name, name_source: NAME_SOURCE.PREDICTED, predicted_name: prediction.name });
+        log.scope('naming').info(`named "${prediction.name}" · confidence ${prediction.confidence.toFixed(2)} · ${prediction.support} matches`);
     }
 
     try {

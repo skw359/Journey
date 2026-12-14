@@ -75,6 +75,18 @@ export async function renameRoute(id, newName) {
   return res.json();
 }
 
+// Back to the dated default name; a removed prediction teaches the server not to repeat it.
+export async function resetRouteName(id) {
+  const res = await apiFetch(`${API_BASE}/routes/${id}/name/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timeZone: browserTimeZone() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.route) throw new Error(data.error || 'Could not remove the name');
+  return data.route;
+}
+
 export async function updateTravelMode(id, travelMode) {
   const res = await apiFetch(`${API_BASE}/routes/${id}/travel-mode`, {
     method: 'PATCH',

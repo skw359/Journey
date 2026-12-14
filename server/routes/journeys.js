@@ -7,7 +7,8 @@ const { MIN_ROUTE_MILES, GEOCODE_BASE_URL } = require('../config');
 const { visibleSql } = require('../utils/visibility');
 const { statsFromTrack, mergeTracksByTime, trackFromRow } = require('../utils/journeyStats');
 const { insertRoute, insertWaypoints, insertPhotoRow, fallbackTravelMode } = require('../utils/routeRecords');
-const { journeyDate } = require('../utils/journeyIngest');
+const { journeyDate, journeyName } = require('../utils/journeyIngest');
+const { NAME_SOURCE } = require('../utils/namePrediction');
 const { refreshDerivedSoon } = require('../utils/journeyDerived');
 const { parseTimeZone } = require('../utils/timeZone');
 const log = require('../utils/logger').scope('journeys');
@@ -348,8 +349,9 @@ router.patch('/:id/name', express.json(), async (req, res) => {
     }
     try {
         await withTenantClient(req.userId, async (db) => {
+            // predicted_name stays, so a corrected prediction is remembered as one.
             const { rowCount } = await db.query(
-                'UPDATE routes SET name = $1 WHERE id = $2',
+                `UPDATE routes SET name = $1, name_source = '${NAME_SOURCE.USER}' WHERE id = $2`,
                 [newName.trim(), req.params.id]
             );
             if (rowCount === 0) {
@@ -359,6 +361,27 @@ router.patch('/:id/name', express.json(), async (req, res) => {
         });
     } catch (err) {
         log.error('PATCH name error:', err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// POST /api/routes/:id/name/reset { timeZone? } — back to the dated default name. Removing a
+// predicted name this way counts against that prediction.
+router.post('/:id/name/reset', webOnly, express.json(), async (req, res) => {
+    const timeZone = parseTimeZone(req.body?.timeZone) || undefined;
+    try {
+        await withTenantClient(req.userId, async (db) => {
+            const { rows: [row] } = await db.query('SELECT start_time FROM routes WHERE id = $1', [req.params.id]);
+            if (!row) return res.status(404).json({ error: 'Journey not found' });
+            const name = journeyName(row.start_time || new Date(), timeZone);
+            await db.query(
+                `UPDATE routes SET name = $1, name_source = '${NAME_SOURCE.DEFAULT}' WHERE id = $2`,
+                [name, req.params.id]
+            );
+            res.json({ message: 'Name reset', route: await loadRouteDetail(db, req.params.id) });
+        });
+    } catch (err) {
+        log.error('POST name reset error:', err);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -570,6 +593,8 @@ router.post('/combine', webOnly, express.json(), async (req, res) => {
             const columns = {
                 ...statsColumns(stats),
                 name: combinedName,
+                // Otherwise it keeps the earliest journey's name and where that came from.
+                ...(combinedName !== routes[0].name ? { name_source: NAME_SOURCE.USER } : {}),
                 date: journeyDate(new Date(stats.start_time), timeZone),
                 coordinates: JSON.stringify(stats.coordinates),
                 profile_time_ms: JSON.stringify(stats.profile_time_ms),

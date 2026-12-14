@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
-  ChevronLeft, ChevronRight, CircleUser, HardDrive, Palette, Plug, Server, Smartphone, Users,
+  ChevronLeft, ChevronRight, CircleUser, HardDrive, Palette, Plug, Route, Server, Smartphone, Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AdminAccountsPanel from '../components/AdminAccountsPanel';
 import AccountSection from './settings/AccountSection';
 import AppearanceSection from './settings/AppearanceSection';
 import DevicesSection from './settings/DevicesSection';
+import JourneysSection from './settings/JourneysSection';
 import DataSection from './settings/DataSection';
 import WeatherCard from './settings/WeatherCard';
 import FlightCard from './settings/FlightCard';
@@ -35,6 +36,7 @@ const GROUPS = [
     sections: [
       { id: 'account', label: 'Account', icon: CircleUser, description: 'Your profile, password and sign-in.', Component: AccountSection },
       { id: 'appearance', label: 'Appearance', icon: Palette, description: 'Theme, maps and units.', Component: AppearanceSection },
+      { id: 'journeys', label: 'Journeys', icon: Route, description: 'How new journeys are named.', Component: JourneysSection },
       { id: 'devices', label: 'Devices', icon: Smartphone, description: 'Pair your iPhone and manage paired devices.', Component: DevicesSection },
       { id: 'data', label: 'Data & storage', icon: HardDrive, description: 'Usage, where photos live, and exporting your journeys.', Component: DataSection },
     ],

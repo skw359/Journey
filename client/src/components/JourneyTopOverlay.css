@@ -169,6 +169,14 @@
   text-shadow: none;
 }
 
+.jto-predicted {
+  display: inline-flex;
+  color: rgba(255, 255, 255, 0.75);
+  pointer-events: auto;
+  cursor: help;
+}
+[data-theme="light"] .jto-predicted { color: var(--text-secondary); }
+
 .jto-title-edit {
   opacity: 0.65;
 }

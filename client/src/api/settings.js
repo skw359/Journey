@@ -116,3 +116,24 @@ export async function updateFlightConfig(config) {
   if (!res.ok) throw new Error(data.error || 'Failed to update flight config');
   return data;
 }
+
+// A server that predates predictive naming answers with the SPA's index.html.
+export async function getNamingSettings() {
+  const res = await apiFetch('/api/settings/naming');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data.predictiveNaming !== 'boolean') {
+    throw new Error(data.error || 'Restart the Journey server to change predictive naming.');
+  }
+  return data;
+}
+
+export async function updateNamingSettings(predictiveNaming) {
+  const res = await apiFetch('/api/settings/naming', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ predictiveNaming }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to save predictive naming');
+  return data;
+}
