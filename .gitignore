@@ -54,9 +54,6 @@ Thumbs.db
 # Local-only (not for GitHub)
 recovery/
 _to_delete/
-duplicatechecker.js
-demo-data.js
-demo-data-world.js
 documentation/PI-NGINX-UPLOADS.md
 client/loginmockup.html
 LOADING_BAR_EXPLANATION.md
