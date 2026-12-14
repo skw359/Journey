@@ -1262,7 +1262,6 @@ select.settings-input {
   }
 }
 
-/* Name older journeys (NameSuggestionsCard) */
 .naming-status {
   justify-content: flex-start;
   gap: 12px;

@@ -235,8 +235,7 @@ function suggestionList(value) {
 }
 
 // POST /api/routes/name-suggestions/apply { accept: [{ id, name }], dismiss: [{ id, name }] }
-// Accepted names count as predicted (never as evidence); dismissed ones count against that
-// name nearby. Journeys renamed meanwhile are left alone.
+// Accepted names are marked predicted; dismissed ones count against that name nearby.
 router.post('/name-suggestions/apply', webOnly, express.json({ limit: '1mb' }), async (req, res) => {
     const accept = suggestionList(req.body?.accept);
     const dismiss = suggestionList(req.body?.dismiss);

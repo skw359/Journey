@@ -322,7 +322,6 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
     }
   };
 
-  // Removing a predicted name tells the server the guess was wrong.
   const handleResetName = async () => {
     if (!currentRouteId) return;
     const routeId = currentRouteId;

@@ -119,7 +119,6 @@ test('names written differently by case count as one', () => {
 test('a place near a named destination is not given its name', () => {
     const history = named(8, 'Appian');
     assert.equal(predict(journey({ from: HOME, to: RESTAURANT, hour: 19 }), history), null);
-    // Even at the usual hour.
     assert.equal(predict(journey({ from: HOME, to: RESTAURANT }), history), null);
 });
 

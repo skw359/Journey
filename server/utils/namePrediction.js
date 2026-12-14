@@ -1,10 +1,7 @@
 'use strict';
 
-// Predictive naming: a new journey takes the name the user has given journeys like it.
-// A name usually stands for where a journey went, so the end point decides most; origin,
-// route, length, time of day, day type and travel mode refine it. Only names the user gave
-// count as evidence (a predicted name never does, so a wrong guess can't reinforce itself),
-// and a corrected prediction counts against the rejected name near that spot.
+// Predictive naming: a new journey takes the name the user gave similar journeys. Only
+// names the user gave count as evidence, so a wrong guess can't reinforce itself.
 
 const { haversine } = require('./geo');
 
@@ -152,7 +149,7 @@ function solarClock(ms, lon) {
     return { hour: local.getUTCHours() + local.getUTCMinutes() / 60, weekend: day === 0 || day === 6 };
 }
 
-/** Comparable features of a route row ({ start_lat, …, start_time, distance, travel_mode, path }). */
+/** Comparable features of a route row. */
 function journeyFeatures(row, refLat) {
     const start = [Number(row.start_lat), Number(row.start_lon)];
     const end = [Number(row.end_lat), Number(row.end_lon)];
@@ -351,7 +348,7 @@ function searchBox(lat) {
     };
 }
 
-/** Prediction for a new route row (with coordinates), read from the tenant `db`; null if off or unsure. */
+/** Prediction for a new route row, or null if off or unsure. */
 async function predictJourneyName(db, userId, route) {
     if (route.end_lat == null || route.end_lon == null) return null;
     if (!(await predictiveNamingEnabled(db, userId))) return null;

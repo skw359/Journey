@@ -128,7 +128,6 @@ test('predictive journey naming', { skip: h.skipReason() }, async (t) => {
             `SELECT name, name_source, predicted_name FROM ${otherSchema}.routes WHERE id = $1`, [id]
         )).rows[0];
 
-        // The predictive naming setting covers suggestions too.
         await other.put('/api/settings/naming', { json: { predictiveNaming: false } });
         assert.deepEqual((await other.get('/api/routes/name-suggestions')).data, { suggestions: [], disabled: true });
         const refused = await other.post('/api/routes/name-suggestions/apply', { json: { accept: [{ id: take.id, name: take.name }] } });
@@ -147,7 +146,6 @@ test('predictive journey naming', { skip: h.skipReason() }, async (t) => {
         // The turned-down suggestion also counts against the name for the identical trip.
         assert.deepEqual(await suggestions(), []);
 
-        // Only still-dated journeys change.
         const again = await other.post('/api/routes/name-suggestions/apply', {
             json: { accept: [{ id: refuse.id, name: 'Climbing gym' }, { id: later.id, name: 'Climbing gym' }] },
         });

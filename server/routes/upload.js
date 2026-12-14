@@ -296,7 +296,6 @@ router.post('/', acceptJourneyFile, async (req, res) => {
         return res.status(200).json(trashedResponse({ reason: rejection.reason, totalMiles: stats.totalMiles }));
     }
 
-    // Best effort: a failed prediction keeps the default name.
     const prediction = await withTenantClient(req.userId, (db) => predictJourneyName(db, req.userId, route))
         .catch((err) => {
             log.scope('naming').error('prediction failed', err);

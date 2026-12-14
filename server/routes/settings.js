@@ -66,7 +66,6 @@ router.put('/units', async (req, res) => {
   }
 });
 
-// Predictive naming (utils/namePrediction.js), per account.
 router.get('/naming', async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT predictive_naming FROM users WHERE id = $1', [req.userId]);

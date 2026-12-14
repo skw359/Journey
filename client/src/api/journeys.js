@@ -87,7 +87,6 @@ export async function resetRouteName(id) {
   return data.route;
 }
 
-// Suggested names for journeys that still have their dated name.
 export async function fetchNameSuggestions() {
   const res = await apiFetch(`${API_BASE}/routes/name-suggestions`);
   const data = await res.json().catch(() => ({}));
@@ -97,7 +96,7 @@ export async function fetchNameSuggestions() {
   return data.suggestions;
 }
 
-// accept/dismiss: [{ id, name }]. Resolves to { named, dismissed }.
+// accept/dismiss: [{ id, name }]
 export async function applyNameSuggestions({ accept = [], dismiss = [] }) {
   const res = await apiFetch(`${API_BASE}/routes/name-suggestions/apply`, {
     method: 'POST',
