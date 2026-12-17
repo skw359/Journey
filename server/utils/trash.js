@@ -25,8 +25,9 @@ class RestoreConflictError extends Error {
 }
 
 function deletePhotoFiles(photos) {
-    // Videos also have a poster image
-    return mediaStorage.removeFiles((photos || []).flatMap((photo) => [photo?.filename, photo?.poster_filename]));
+    return mediaStorage.removeFiles((photos || []).flatMap(
+        (photo) => [photo?.filename, photo?.poster_filename, photo?.original_filename]
+    ));
 }
 
 function expiresAtFrom(deletedAt) {

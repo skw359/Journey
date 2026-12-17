@@ -92,6 +92,39 @@ router.put('/naming', async (req, res) => {
   }
 });
 
+const ORIGINAL_SETTINGS = { keepOriginalVideos: 'keep_original_videos', keepOriginalPhotos: 'keep_original_photos' };
+const ORIGINAL_SELECT = Object.entries(ORIGINAL_SETTINGS).map(([key, column]) => `${column} AS "${key}"`).join(', ');
+
+router.get('/originals', async (req, res) => {
+  try {
+    const { rows } = await pool.query(`SELECT ${ORIGINAL_SELECT} FROM users WHERE id = $1`, [req.userId]);
+    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    log.error('Get original file settings error:', err);
+    res.status(500).json({ error: 'Failed to get original file settings' });
+  }
+});
+
+router.put('/originals', async (req, res) => {
+  const changes = Object.keys(ORIGINAL_SETTINGS).filter((key) => req.body?.[key] !== undefined);
+  if (changes.length === 0 || changes.some((key) => typeof req.body[key] !== 'boolean')) {
+    return res.status(400).json({ error: 'keepOriginalVideos and keepOriginalPhotos must be true or false' });
+  }
+  try {
+    const assignments = changes.map((key, i) => `${ORIGINAL_SETTINGS[key]} = $${i + 2}`).join(', ');
+    const { rows } = await pool.query(
+      `UPDATE users SET ${assignments} WHERE id = $1 RETURNING ${ORIGINAL_SELECT}`,
+      [req.userId, ...changes.map((key) => req.body[key])]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    log.error('Update original file settings error:', err);
+    res.status(500).json({ error: 'Failed to update original file settings' });
+  }
+});
+
 // GET /api/settings/database — read-only; the connection comes from DATABASE_URL.
 router.get('/database', requireAdmin, (req, res) => {
   try {
@@ -129,7 +162,7 @@ router.get('/storage', async (req, res) => {
       queryTenant(req.userId, `
         SELECT (SELECT COUNT(*) FROM routes) AS journeys,
                (SELECT COUNT(*) FROM photos) AS photos,
-               (SELECT COALESCE(SUM(size), 0) FROM photos) AS photo_bytes
+               (SELECT COALESCE(SUM(COALESCE(size, 0) + COALESCE(original_size, 0)), 0) FROM photos) AS photo_bytes
       `),
     ]);
 

@@ -121,6 +121,7 @@
 }
 .media-status.failed { color: var(--accent-danger); }
 .media-status.failed svg { margin-bottom: 8px; }
+.media-status a { color: var(--accent-primary); margin-top: 6px; }
 
 .photo-delete-btn {
   position: absolute;

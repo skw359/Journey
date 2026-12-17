@@ -183,8 +183,35 @@ test('chunked uploads and media conversion', { skip: h.skipReason() }, async (t)
         const served = await owner.get(`/photos/${photo.filename}`, { raw: true });
         const meta = await require('sharp')(Buffer.from(await served.arrayBuffer())).metadata();
         assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 640, 480]);
-        assert.ok(!stored().some((name) => /\.heic$/i.test(name)), 'the original HEIC is removed once converted');
         assert.equal((await owner.get(`/photos/thumb/${photo.filename}`, { raw: true })).status, 200);
+
+        assert.equal(photo.hasOriginal, true);
+        const original = await owner.get(`/api/photos/${photo.id}/original`, { raw: true });
+        assert.equal(original.status, 200);
+        assert.match(original.headers.get('content-disposition'), /attachment; filename="IMG_0001\.HEIC"/);
+        assert.ok(Buffer.from(await original.arrayBuffer()).equals(heic), 'the same bytes that were sent');
+        assert.equal((await other.get(`/api/photos/${photo.id}/original`)).status, 404);
+
+        assert.equal((await owner.delete(`/api/routes/${journey.id}/photos/${photo.id}`)).status, 200);
+        assert.ok(!stored().some((name) => /\.heic$/i.test(name)));
+    });
+
+    await t.test('originals are removed after conversion when the setting is off', async () => {
+        assert.deepEqual((await owner.get('/api/settings/originals')).data, { keepOriginalVideos: true, keepOriginalPhotos: true });
+        assert.equal((await owner.put('/api/settings/originals', { json: { keepOriginalPhotos: 'no' } })).status, 400);
+        assert.equal((await owner.put('/api/settings/originals', { json: {} })).status, 400);
+        const changed = await owner.put('/api/settings/originals', { json: { keepOriginalPhotos: false, keepOriginalVideos: false } });
+        assert.deepEqual(changed.data, { keepOriginalVideos: false, keepOriginalPhotos: false });
+
+        const form = new FormData();
+        form.append('photos', new Blob([fs.readFileSync(path.join(FIXTURES, 'photo.heic'))], { type: 'image/heic' }), 'off.heic');
+        const res = await owner.post(`/api/routes/${journey.id}/photos`, { body: form });
+        const photo = await settled(res.data.photos[0].id);
+        assert.equal(photo.status, 'ready');
+        assert.equal(photo.hasOriginal, false);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        assert.ok(!stored().some((name) => /\.heic$/i.test(name)), 'the original HEIC is removed once converted');
+        assert.equal((await owner.get(`/api/photos/${photo.id}/original`)).status, 404);
     });
 
     await t.test('a photo that cannot be converted is marked failed, not left processing', async () => {
@@ -261,5 +288,46 @@ test('chunked uploads and media conversion', { skip: h.skipReason() }, async (t)
         await new Promise((resolve) => setTimeout(resolve, 200));
         assert.ok(!stored().some((name) => name.endsWith('.mov')), 'the original is removed once converted');
         assert.equal((await other.get(`/photos/${video.filename}`, { raw: true })).status, 404, 'not for another account');
+        assert.equal(video.hasOriginal, false);
+    });
+
+    await t.test('a kept video original survives Trash and is purged with the journey', async (t2) => {
+        const { getCapabilities } = require('../utils/video');
+        if (!(await getCapabilities()).available) return t2.skip('ffmpeg not installed');
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'journey-clip-'));
+        t2.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+        await owner.put('/api/settings/originals', { json: { keepOriginalVideos: true } });
+        const kept = (await h.uploadJourney(owner, h.journeyZip(h.lineRows({ count: 300, lat: 46 })))).data;
+        const bytes = await clip(path.join(tmp, 'clip.mov'));
+        const form = new FormData();
+        form.append('photos', new Blob([bytes], { type: 'video/quicktime' }), 'keep.mov');
+        const res = await owner.post(`/api/routes/${kept.id}/photos`, { body: form });
+        const find = async () => (await owner.get(`/api/routes/${kept.id}/photos`)).data.photos[0];
+        const deadline = Date.now() + 120_000;
+        let video = await find();
+        while (video.status === 'processing' && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            video = await find();
+        }
+        assert.equal(video.id, res.data.photos[0].id);
+        assert.equal(video.hasOriginal, true);
+        const movs = () => stored().filter((name) => name.endsWith('.mov'));
+        assert.equal(movs().length, 1);
+
+        assert.equal((await owner.delete(`/api/routes/${kept.id}`)).status, 200);
+        const { withTenantClient } = require('../db');
+        const { restoreTrashedJourney, trashExistingRoute, permanentlyDeleteTrash } = require('../utils/trash');
+        await withTenantClient(owner.user.id, async (db) => {
+            const { rows: [entry] } = await db.query('SELECT id FROM trashed_journeys WHERE route_id = $1', [kept.id]);
+            await restoreTrashedJourney(db, entry.id);
+        });
+        const original = await owner.get(`/api/photos/${video.id}/original`, { raw: true });
+        assert.ok(Buffer.from(await original.arrayBuffer()).equals(bytes), 'the same bytes that were sent');
+
+        await withTenantClient(owner.user.id, async (db) => {
+            const { trashId } = await trashExistingRoute(db, kept.id);
+            await permanentlyDeleteTrash(db, trashId);
+        });
+        assert.deepEqual(movs(), []);
     });
 });

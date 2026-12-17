@@ -333,7 +333,7 @@ Photo upload constraints:
 - max file size: 50MB each
 - JPEGs are `ready` as uploaded
 - HEIC/HEIF is stored as uploaded with `status` `processing` and converted to JPEG (quality 90) in the background, two at a time, by `server/utils/mediaQueue.js`: libheif decodes in a worker thread (`utils/heicWorker.js`) so the event loop never blocks, and sharp encodes; the row then becomes `ready` with the JPEG's filename, or `failed`
-- the gallery thumbnail is made before a converted photo turns `ready`; the HEIC original is deleted after conversion
+- the gallery thumbnail is made before a converted photo turns `ready`; the HEIC original is kept or deleted after conversion (see Original files)
 - the upload response's `processing` counts every item still converting; `converted` counts the HEIC photos among them
 
 Video upload constraints and processing:
@@ -345,9 +345,15 @@ Video upload constraints and processing:
 - output is H.264 + AAC MP4 with fast start, at most `VIDEO_MAX_DIMENSION` px on the long side and 60 fps, plus a JPEG poster (`posterFilename`; its thumbnails are served from `/photos/thumb[-480]/<posterFilename>`)
 - H.264 sources that already fit (8-bit, AAC audio, <= 12 Mbps) are remuxed without re-encoding
 - iPhone HDR (HLG/Dolby Vision) is tone-mapped to SDR when ffmpeg has the `zscale` filter; otherwise it is re-encoded with its HDR tags kept
-- the original upload is deleted after conversion; photos and videos still `processing` at shutdown are re-queued on startup
+- the original upload is kept or deleted after conversion (see Original files); photos and videos still `processing` at shutdown are re-queued on startup
 - trashing a journey pauses its conversions (originals kept); restoring it resumes them
 - the journey cover is the first converted item; a video contributes its poster
+
+Original files:
+
+- `GET`/`PUT /api/settings/originals` holds two per-account switches, `keepOriginalVideos` and `keepOriginalPhotos` (HEIC), both on by default. The value when a conversion finishes applies
+- a kept original stays beside the converted file (also when conversion fails), is reported as `hasOriginal` on the media item, and downloads from `GET /api/photos/:photoId/original`
+- it moves, goes to Trash and is deleted with its media item, and counts towards the account's photo storage
 
 ## Maps and Aggregations
 

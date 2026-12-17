@@ -3,6 +3,7 @@ import { Download, Gauge, PieChart } from 'lucide-react';
 import AttachmentStoragePanel from '../../components/AttachmentStoragePanel';
 import { getStorageUsage } from '../../api/settings';
 import { formatBytes } from '../../utils/formatters';
+import OriginalsCard from './OriginalsCard';
 import { SettingsCard, ToggleRow } from './parts';
 
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -65,6 +66,8 @@ export default function DataSection() {
       </SettingsCard>
 
       <AttachmentStoragePanel onChanged={loadStorage} />
+
+      <OriginalsCard />
 
       <SettingsCard icon={Download} title="Export">
         <div className="settings-row">

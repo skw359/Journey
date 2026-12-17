@@ -117,6 +117,26 @@ export async function updateFlightConfig(config) {
   return data;
 }
 
+export async function getOriginalSettings() {
+  const res = await apiFetch('/api/settings/originals');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data.keepOriginalVideos !== 'boolean') {
+    throw new Error(data.error || 'Restart the Journey server to change how originals are kept.');
+  }
+  return data;
+}
+
+export async function updateOriginalSettings(changes) {
+  const res = await apiFetch('/api/settings/originals', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to save the setting');
+  return data;
+}
+
 // A server that predates predictive naming answers with the SPA's index.html.
 export async function getNamingSettings() {
   const res = await apiFetch('/api/settings/naming');

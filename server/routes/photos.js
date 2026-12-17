@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const fs = require('fs');
+const path = require('path');
 const { withTenantClient, withTenantTransaction, queryTenant, toApiPhoto } = require('../db');
 const { photoUpload, UPLOAD_IDLE_MS } = require('../middleware/storage');
 const { MAX_VIDEO_UPLOAD_MB } = require('../config');
@@ -90,6 +91,22 @@ router.get(/^\/photos\/(.+)$/, requireAuth, async (req, res) => {
     }
 });
 
+router.get('/api/photos/:photoId/original', requireAuth, async (req, res) => {
+    try {
+        const { rows } = await queryTenant(
+            req.userId,
+            'SELECT original_filename, original_name FROM photos WHERE id = $1',
+            [req.params.photoId]
+        );
+        const file = rows[0]?.original_filename && mediaStorage.find(rows[0].original_filename);
+        if (!file) return res.status(404).json({ error: 'Original not found' });
+        res.download(file, rows[0].original_name || path.basename(file));
+    } catch (error) {
+        log.error('Original download error:', error);
+        res.status(500).json({ error: 'Failed to download the original' });
+    }
+});
+
 // GET /api/routes/:id/photos (lightweight; the web app polls this while uploads convert)
 router.get('/api/routes/:id/photos', requireAuth, async (req, res) => {
     try {
@@ -171,7 +188,7 @@ router.delete('/api/routes/:id/photos/:photoId', requireAuth, async (req, res) =
     try {
         await withTenantClient(req.userId, async (db) => {
             const { rows } = await db.query(
-                'DELETE FROM photos WHERE id = $1 AND route_id = $2 RETURNING filename, poster_filename',
+                'DELETE FROM photos WHERE id = $1 AND route_id = $2 RETURNING filename, poster_filename, original_filename',
                 [req.params.photoId, req.params.id]
             );
 
@@ -184,7 +201,7 @@ router.delete('/api/routes/:id/photos/:photoId', requireAuth, async (req, res) =
             }
 
             cancelMediaJob(req.params.photoId, { deleteSource: true });
-            await mediaStorage.removeFiles([rows[0].filename, rows[0].poster_filename]);
+            await mediaStorage.removeFiles([rows[0].filename, rows[0].poster_filename, rows[0].original_filename]);
 
             res.json({ message: 'Photo deleted successfully' });
         });

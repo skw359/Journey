@@ -68,6 +68,8 @@ function markFailed(userId, mediaId) {
     ));
 }
 
+const KEEP_COLUMN = { video: 'keep_original_videos', photo: 'keep_original_photos' };
+
 function kindOf(row) {
     return String(row.mimetype || '').startsWith('video/') ? 'video' : 'photo';
 }
@@ -167,10 +169,19 @@ async function failJob(state, err) {
         return;
     }
     log.error(`${mediaId} processing failed: ${err.message}`);
-    unlinkQuiet(sourcePath);
-    await markFailed(userId, mediaId).catch((dbErr) => {
+    try {
+        const { rows } = await withTenantClient(userId, (db) => db.query(`
+            UPDATE photos p
+            SET status = 'failed',
+                original_filename = CASE WHEN u.${KEEP_COLUMN[state.job.kind]} THEN p.filename END
+            FROM public.users u
+            WHERE p.id = $1 AND u.id = $2 AND p.status = 'processing'
+            RETURNING p.original_filename
+        `, [mediaId, userId]));
+        if (!rows[0]?.original_filename) unlinkQuiet(sourcePath);
+    } catch (dbErr) {
         log.error(`${mediaId}: could not mark as failed`, dbErr);
-    });
+    }
 }
 
 async function processVideo(state) {
@@ -219,11 +230,15 @@ async function processVideo(state) {
             ...(hasPoster ? [{ from: tmpPoster, name: `${token}.jpg` }] : []),
         ]);
 
-        const { rowCount } = await withTenantClient(userId, (db) => db.query(`
-            UPDATE photos
+        const { rows, rowCount } = await withTenantClient(userId, (db) => db.query(`
+            UPDATE photos p
             SET filename = $2, poster_filename = $3, mimetype = 'video/mp4', size = $4,
-                duration_ms = $5, width = $6, height = $7, status = 'ready'
-            WHERE id = $1 AND status = 'processing'
+                duration_ms = $5, width = $6, height = $7, status = 'ready',
+                original_filename = CASE WHEN u.keep_original_videos THEN p.filename END,
+                original_size = CASE WHEN u.keep_original_videos THEN p.size END
+            FROM public.users u
+            WHERE p.id = $1 AND u.id = $8 AND p.status = 'processing'
+            RETURNING p.original_filename
         `, [
             mediaId,
             storage.toStoredName(finalVideo),
@@ -232,6 +247,7 @@ async function processVideo(state) {
             output.durationMs || source.durationMs,
             output.width,
             output.height,
+            userId,
         ]));
 
         if (rowCount === 0) {
@@ -240,7 +256,7 @@ async function processVideo(state) {
             unlinkQuiet(finalPoster);
         }
         storageRetries.delete(mediaId);
-        unlinkQuiet(sourcePath);
+        if (!rows[0]?.original_filename) unlinkQuiet(sourcePath);
         const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
         log.success(`${mediaId} ${plan.remux ? 'remuxed' : 'transcoded'} in ${seconds}s`);
     } catch (err) {
@@ -270,10 +286,15 @@ async function processPhoto(state) {
         // Made before the row turns ready, so the gallery tile shows up at once.
         await getThumbnail(finalPhoto, 'gallery').catch(() => {});
 
-        const { rowCount } = await withTenantClient(userId, (db) => db.query(`
-            UPDATE photos SET filename = $2, mimetype = 'image/jpeg', size = $3, status = 'ready'
-            WHERE id = $1 AND status = 'processing'
-        `, [mediaId, storage.toStoredName(finalPhoto), size]));
+        const { rows, rowCount } = await withTenantClient(userId, (db) => db.query(`
+            UPDATE photos p
+            SET filename = $2, mimetype = 'image/jpeg', size = $3, status = 'ready',
+                original_filename = CASE WHEN u.keep_original_photos THEN p.filename END,
+                original_size = CASE WHEN u.keep_original_photos THEN p.size END
+            FROM public.users u
+            WHERE p.id = $1 AND u.id = $4 AND p.status = 'processing'
+            RETURNING p.original_filename
+        `, [mediaId, storage.toStoredName(finalPhoto), size, userId]));
 
         if (rowCount === 0) {
             // Deleted (with its journey or account) while we were converting.
@@ -281,7 +302,7 @@ async function processPhoto(state) {
             deleteThumbnail(finalPhoto);
         }
         storageRetries.delete(mediaId);
-        unlinkQuiet(sourcePath);
+        if (!rows[0]?.original_filename) unlinkQuiet(sourcePath);
         const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
         log.success(`${mediaId} converted to JPEG in ${seconds}s`);
     } catch (err) {

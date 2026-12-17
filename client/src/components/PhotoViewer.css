@@ -36,7 +36,8 @@
   background-color: #000;
 }
 
-.photo-viewer-close {
+.photo-viewer-close,
+.photo-viewer-download {
   position: absolute;
   top: -50px;
   right: 0;
@@ -50,7 +51,9 @@
   justify-content: center;
   transition: opacity 0.2s ease;
 }
-.photo-viewer-close:hover { opacity: 0.7; }
+.photo-viewer-close:hover,
+.photo-viewer-download:hover { opacity: 0.7; }
+.photo-viewer-download { right: 56px; padding: 11px; }
 
 .photo-nav-btn {
   position: absolute;

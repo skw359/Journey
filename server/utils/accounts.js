@@ -118,12 +118,14 @@ async function deleteAccount(userId, { verify } = {}) {
         if (schemaRows[0]?.exists === true) {
             const q = quoteIdent(tenantSchema);
             const { rows: photos } = await client.query(`
-                SELECT filename, poster_filename FROM ${q}.photos
+                SELECT filename, poster_filename, original_filename FROM ${q}.photos
                 UNION ALL
-                SELECT p->>'filename', p->>'poster_filename'
+                SELECT p->>'filename', p->>'poster_filename', p->>'original_filename'
                 FROM ${q}.trashed_journeys t, jsonb_array_elements(COALESCE(t.snapshot->'photos', '[]'::jsonb)) p
             `);
-            photoFilenames = photos.flatMap((photo) => [photo.filename, photo.poster_filename]).filter(Boolean);
+            photoFilenames = photos
+                .flatMap((photo) => [photo.filename, photo.poster_filename, photo.original_filename])
+                .filter(Boolean);
             await client.query(`DROP SCHEMA ${q} CASCADE`);
         }
         await client.query('DELETE FROM schema_migrations WHERE scope = $1', [tenantSchema]);

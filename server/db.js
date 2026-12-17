@@ -216,6 +216,15 @@ const GLOBAL_MIGRATIONS = [
       await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS predictive_naming BOOLEAN NOT NULL DEFAULT TRUE');
     },
   },
+  {
+    name: '2026-12-16-keep-originals',
+    async up(db) {
+      await db.query(`
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS keep_original_videos BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS keep_original_photos BOOLEAN NOT NULL DEFAULT TRUE;
+      `);
+    },
+  },
 ];
 
 function tenantBaseline(schema) {
@@ -474,6 +483,16 @@ const TENANT_MIGRATIONS = [
         ALTER TABLE ${q}.routes ADD COLUMN IF NOT EXISTS predicted_name TEXT;
         CREATE INDEX IF NOT EXISTS ${quoteIdent(`${schema}_idx_routes_end_point`)}
           ON ${q}.routes(end_lat, end_lon);
+      `);
+    },
+  },
+  {
+    name: '2026-12-16-original-media',
+    async up(db, { schema }) {
+      const q = quoteIdent(schema);
+      await db.query(`
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS original_filename TEXT;
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS original_size BIGINT;
       `);
     },
   },
@@ -949,6 +968,7 @@ function toApiPhoto(row) {
     kind: isVideo ? 'video' : 'photo',
     // NULL status = rows from before video support, which are always ready.
     status: row.status || 'ready',
+    hasOriginal: Boolean(row.original_filename),
   };
   if (isVideo) {
     photo.posterFilename = row.poster_filename || null;

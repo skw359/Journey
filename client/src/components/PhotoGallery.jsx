@@ -17,6 +17,9 @@ function MediaStatus({ item }) {
     <div className="media-status failed">
       <AlertCircle size={28} />
       <span>{isVideo(item) ? "Couldn't convert this video" : "Couldn't process this photo"}</span>
+      {item.hasOriginal && (
+        <a href={`/api/photos/${item.id}/original`} download>Download original</a>
+      )}
     </div>
   );
 }

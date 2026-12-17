@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { isVideo } from '../utils/media';
 import './PhotoViewer.css';
 
@@ -35,6 +35,17 @@ export default function PhotoViewer({ photos, currentIndex, open, onClose, onNav
         <button className="photo-viewer-close" onClick={onClose}>
           <X size={32} />
         </button>
+        {photo.hasOriginal && (
+          <a
+            className="photo-viewer-download"
+            href={`/api/photos/${photo.id}/original`}
+            download
+            title="Download original"
+            aria-label="Download original"
+          >
+            <Download size={26} />
+          </a>
+        )}
         {currentIndex > 0 && (
           <button className="photo-nav-btn prev" onClick={() => onNavigate(currentIndex - 1)}>
             <ChevronLeft size={24} />
