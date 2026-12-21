@@ -3,7 +3,7 @@ import { X, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { isVideo } from '../utils/media';
 import './PhotoViewer.css';
 
-export default function PhotoViewer({ photos, currentIndex, open, onClose, onNavigate }) {
+export default function PhotoViewer({ photos, currentIndex, open, onClose, onNavigate, renderCaption }) {
   const handleKeyDown = useCallback((e) => {
     if (!open) return;
     if (e.key === 'Escape') onClose();
@@ -73,6 +73,7 @@ export default function PhotoViewer({ photos, currentIndex, open, onClose, onNav
             <ChevronRight size={24} />
           </button>
         )}
+        {renderCaption && <div className="photo-viewer-caption">{renderCaption(photo)}</div>}
         <div className="photo-counter">{currentIndex + 1} / {photos.length}</div>
       </div>
     </div>

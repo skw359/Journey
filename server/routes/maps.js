@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { withTenantClient } = require('../db');
+const { withTenantClient, toApiPhoto } = require('../db');
 const { detectTravelMode } = require('../utils/geo');
 const { MIN_ROUTE_MILES } = require('../config');
 const { visibleSql } = require('../utils/visibility');
@@ -444,6 +444,39 @@ router.get('/heatmap-grid', async (req, res) => {
     } catch (err) {
         log.error('GET /api/heatmap-grid error:', err);
         res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// GET /api/photo-map: ready photos and videos with a position, on journeys the Atlas shows.
+router.get('/photo-map', async (req, res) => {
+    try {
+        await ensureDerived(req.userId);
+        const payload = await withTenantClient(req.userId, async (db) => {
+            const { rows } = await db.query(`
+                SELECT p.*, r.name AS route_name, r.start_time AS route_start
+                FROM photos p
+                JOIN route_derived d ON d.route_id = p.route_id
+                JOIN routes r ON r.id = p.route_id
+                WHERE d.visible AND (p.status IS NULL OR p.status = 'ready')
+                ORDER BY COALESCE(p.taken_at, r.start_time) ASC NULLS LAST, p.uploaded_at ASC
+            `);
+            const photos = [];
+            let unplaced = 0;
+            for (const row of rows) {
+                if (row.lat == null || row.lon == null) { unplaced += 1; continue; }
+                photos.push({
+                    ...toApiPhoto(row),
+                    routeId: row.route_id,
+                    routeName: row.route_name,
+                    routeStart: row.route_start ? row.route_start.toISOString() : null,
+                });
+            }
+            return { photos, unplaced };
+        });
+        res.json(payload);
+    } catch (error) {
+        log.error('Photo map error:', error);
+        res.status(500).json({ error: 'Failed to load the photo map' });
     }
 });
 

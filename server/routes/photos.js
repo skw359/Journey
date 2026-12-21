@@ -9,6 +9,7 @@ const { requireAuth } = require('../middleware/auth');
 const { getThumbnail } = require('../utils/photoThumbs');
 const mediaStorage = require('../utils/mediaStorage');
 const { addMedia } = require('../utils/mediaIngest');
+const { placeMediaOnRoute } = require('../utils/photoPlacement');
 const { getCapabilities } = require('../utils/video');
 const { enqueueMediaJob, cancelMediaJob } = require('../utils/mediaQueue');
 const log = require('../utils/logger').scope('photos');
@@ -43,16 +44,17 @@ async function findOwnedPhoto(userId, filename) {
 // Reduced copies for previews, by URL prefix:
 //   /photos/thumb/<filename>      gallery tiles (720px wide)
 //   /photos/thumb-480/<filename>  journey list card backgrounds
+//   /photos/thumb-160/<filename>  Atlas photo pins
 // Thumbnails are cached as immutable, so a size change needs a new prefix,
 // or browsers keep showing the old images.
 // Videos have no thumbnails of their own; clients request their poster's.
-const THUMB_PREFIX_SIZES = { thumb: 'gallery', 'thumb-480': 'card' };
+const THUMB_PREFIX_SIZES = { thumb: 'gallery', 'thumb-480': 'card', 'thumb-160': 'pin' };
 
-// GET /photos/thumb[-480]/<filename>. Registered before the full-size route,
+// GET /photos/thumb[-480|-160]/<filename>. Registered before the full-size route,
 // which would otherwise match it. The size stays in the path, not a query
 // string, so path-keyed caches (like the Windows app's photo cache) keep each
 // size apart.
-router.get(/^\/photos\/(thumb|thumb-480)\/(.+)$/, requireAuth, async (req, res) => {
+router.get(/^\/photos\/(thumb|thumb-480|thumb-160)\/(.+)$/, requireAuth, async (req, res) => {
     try {
         const photoPath = await findOwnedPhoto(req.userId, req.params[1]);
         if (!photoPath) {
@@ -151,6 +153,7 @@ router.post('/api/routes/:id/photos', requireAuth, acceptMedia, async (req, res)
                 result.photos.push(media.photo);
                 if (media.job) result.jobs.push(media.job);
             }
+            if (result.photos.length > 0) await placeMediaOnRoute(db, req.params.id);
             return result;
         });
     } catch (error) {

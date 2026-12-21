@@ -7,6 +7,8 @@ const storage = require('./mediaStorage');
 const { getThumbnail, deleteThumbnail } = require('./photoThumbs');
 const { heicToJpeg } = require('./heic');
 const video = require('./video');
+const { videoCapture } = require('./mediaCapture');
+const { placeMediaOnRoute } = require('./photoPlacement');
 const log = require('./logger').scope('media');
 
 // Uploads that need converting (videos, HEIC photos) are stored as-is with status 'processing',
@@ -197,8 +199,10 @@ async function processVideo(state) {
 
     try {
         await fs.promises.mkdir(TEMP_DIR, { recursive: true });
-        const source = video.describe(await video.probe(sourcePath));
+        const sourceInfo = await video.probe(sourcePath);
+        const source = video.describe(sourceInfo);
         if (!source) throw new Error('No video stream found');
+        const capture = videoCapture(sourceInfo);
 
         const { toneMapping } = await video.getCapabilities();
         const plan = { remux: video.canRemux(source), toneMap: toneMapping };
@@ -235,10 +239,11 @@ async function processVideo(state) {
             SET filename = $2, poster_filename = $3, mimetype = 'video/mp4', size = $4,
                 duration_ms = $5, width = $6, height = $7, status = 'ready',
                 original_filename = CASE WHEN u.keep_original_videos THEN p.filename END,
-                original_size = CASE WHEN u.keep_original_videos THEN p.size END
+                original_size = CASE WHEN u.keep_original_videos THEN p.size END,
+                taken_at = $9, lat = $10, lon = $11, geo_source = $12, capture_read = TRUE
             FROM public.users u
             WHERE p.id = $1 AND u.id = $8 AND p.status = 'processing'
-            RETURNING p.original_filename
+            RETURNING p.original_filename, p.route_id
         `, [
             mediaId,
             storage.toStoredName(finalVideo),
@@ -248,12 +253,19 @@ async function processVideo(state) {
             output.width,
             output.height,
             userId,
+            capture?.takenAt ?? null,
+            capture?.lat ?? null,
+            capture?.lon ?? null,
+            capture?.lat != null ? 'exif' : null,
         ]));
 
         if (rowCount === 0) {
             // Deleted (with its journey or account) while we were converting.
             unlinkQuiet(finalVideo);
             unlinkQuiet(finalPoster);
+        } else if (capture?.takenAt && capture.lat == null) {
+            await withTenantClient(userId, (db) => placeMediaOnRoute(db, rows[0].route_id))
+                .catch((err) => log.error(`${mediaId}: could not place on its journey`, err));
         }
         storageRetries.delete(mediaId);
         if (!rows[0]?.original_filename) unlinkQuiet(sourcePath);

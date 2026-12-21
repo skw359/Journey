@@ -83,3 +83,18 @@
   color: var(--text-secondary);
   font-size: 0.9em;
 }
+
+.photo-viewer-caption {
+  position: absolute;
+  top: -46px;
+  left: 0;
+  right: 120px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: white;
+  font-size: 0.95em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

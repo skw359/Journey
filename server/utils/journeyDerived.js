@@ -2,6 +2,8 @@ const { pool, queryTenant, withTenantTransaction } = require('../db');
 const { MIN_ROUTE_MILES } = require('../config');
 const { statesForCoords } = require('./states');
 const { isVisible } = require('./visibility');
+const { pointTimes } = require('./pointTimes');
+const { placeRoutePhotos } = require('./photoPlacement');
 const log = require('./logger').scope('derived');
 
 // Per-journey data computed once per write (see route_derived in db.js), so map, heatmap and
@@ -93,24 +95,6 @@ function simplify(points, tolerance) {
     const out = [];
     for (let i = 0; i < n; i++) if (keep[i]) out.push(points[i]);
     return out;
-}
-
-/**
- * Per-point times in ms, indexed like row.coordinates: the recorded times when they line
- * up with the coordinates, otherwise spread evenly over start..end (null if unknown).
- */
-function pointTimes(row) {
-    const coords = Array.isArray(row.coordinates) ? row.coordinates : [];
-    const n = coords.length;
-    const times = row.profile_time_ms;
-    if (Array.isArray(times) && times.length === n && times.every((t) => Number.isFinite(Number(t)))) {
-        return times.map(Number);
-    }
-    const startMs = row.start_time ? new Date(row.start_time).getTime() : null;
-    const endMs = row.end_time ? new Date(row.end_time).getTime() : null;
-    if (startMs == null || endMs == null || !(endMs >= startMs)) return null;
-    const denom = Math.max(n - 1, 1);
-    return coords.map((_, i) => startMs + Math.floor((endMs - startMs) * (i / denom)));
 }
 
 function heatCells(points) {
@@ -216,6 +200,7 @@ async function refreshRoute(userId, routeId) {
             DERIVED_COLUMNS.map((column) => (JSON_DERIVED.has(column) && derived[column] != null
                 ? JSON.stringify(derived[column]) : derived[column]))
         );
+        await placeRoutePhotos(db, row);
         return true;
     });
 }

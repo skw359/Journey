@@ -20,6 +20,8 @@ const THUMB_SIZES = {
     card: { resize: { width: 480, height: 480, fit: 'inside' }, quality: 60, suffix: '-480' },
     // Photo gallery tiles: sharp on a 2x screen
     gallery: { resize: { width: 720 }, quality: 72, suffix: '' },
+    // Atlas photo pins
+    pin: { resize: { width: 160, height: 160, fit: 'outside' }, quality: 70, suffix: '-160' },
 };
 const THUMB_DIRNAME = 'thumbs';
 // sharp can't read HEIC; those uploads get thumbnails once converted to JPEG.

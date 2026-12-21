@@ -22,7 +22,9 @@ import TopLoader from '../components/TopLoader';
 import { useTheme } from '../context/ThemeContext';
 import { useUnits } from '../context/UnitsContext';
 import { createBasemapLayer, applyBasemapTheme } from '../utils/basemap';
-import { fetchAllTimeMapData, fetchHeatmapGrid } from '../api/journeys';
+import { fetchAllTimeMapData, fetchHeatmapGrid, fetchPhotoMap } from '../api/journeys';
+import PhotoViewer from '../components/PhotoViewer';
+import { createPhotoPinStyle, isPhotoCluster, PIN_SIZE } from '../utils/photoPins';
 import { computeFilteredStats } from '../utils/travelStats';
 import { createBuildingProbe } from '../utils/buildingProbe';
 import { createRouteLinesLayer } from '../utils/routeLinesLayer';
@@ -53,6 +55,17 @@ const MARKER_STROKE = 1;
 const CLUSTER_STROKE = 2;
 const CLUSTER_MAX_RADIUS = 20;
 const clusterRadius = (size) => Math.min(CLUSTER_MAX_RADIUS, 12 + Math.log(size) * 3);
+const PHOTO_CLUSTER_PX = 56;
+const PHOTO_MAX_ZOOM = 19;
+
+function photoTime(photo) {
+  return new Date(photo.takenAt || photo.routeStart).getTime();
+}
+
+function formatPhotoTime(photo) {
+  if (!photo.takenAt) return '';
+  return new Date(photo.takenAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
 
 function lonLat(coord) {
   return fromLonLat([coord[1], coord[0]]);
@@ -122,6 +135,9 @@ export default function Atlas({ sidebarCollapsed = false }) {
   const [colorByDate, setColorByDate] = useState(false);
   const [opacity, setOpacity] = useState(0.7);
   const [lineWidth, setLineWidth] = useState(3);
+  const [showPhotos, setShowPhotos] = useState(true);
+  const [photoCounts, setPhotoCounts] = useState(null);
+  const [viewer, setViewer] = useState(null);
 
   const mapRef = useRef(null);
   const sidebarRef = useRef(null);
@@ -138,6 +154,10 @@ export default function Atlas({ sidebarCollapsed = false }) {
   const clusterLayerRef = useRef(null);
   const clusterSourceRef = useRef(null);
   const heatmapLayerRef = useRef(null);
+  const photoSourceRef = useRef(null);
+  const photoClusterSourceRef = useRef(null);
+  const photoLayerRef = useRef(null);
+  const allPhotosRef = useRef([]);
   const tooltipOverlayRef = useRef(null);
   const buildingProbeRef = useRef(null);
   const loaderRef = useRef(null);
@@ -172,6 +192,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
   // state through these, so the effect doesn't have to be rebuilt when that state changes.
   const initialTheme = useEffectEvent(() => theme);
   const openJourney = useEffectEvent((routeId) => navigate(`/journeys?routeId=${routeId}`));
+  const openPhotos = useEffectEvent((photos) => setViewer({ photos, index: 0 }));
   const refreshHeatmap = useEffectEvent(() => loadHeatmapGrid(startDateRef.current, endDateRef.current));
   const loadInitialData = useEffectEvent(() => loadData());
 
@@ -271,6 +292,14 @@ export default function Atlas({ sidebarCollapsed = false }) {
     });
     heatmapLayerRef.current = heatmapLayer;
 
+    const photoSource = new VectorSource();
+    photoSourceRef.current = photoSource;
+    const photoClusterSource = new ClusterSource({ source: photoSource, distance: PHOTO_CLUSTER_PX });
+    photoClusterSourceRef.current = photoClusterSource;
+    const photoLayer = new VectorLayer({ source: photoClusterSource });
+    photoLayer.setStyle(createPhotoPinStyle(() => photoLayer.changed()));
+    photoLayerRef.current = photoLayer;
+
     const tooltipOverlay = new Overlay({
       element: tooltipRef.current,
       offset: [0, -16],
@@ -286,7 +315,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
       target: mapRef.current,
       // Above the basemap, below the heatmap and every journey layer, so the
       // outline never hides the data the page exists to show.
-      layers: [tileLayer, buildingProbe.layer, heatmapLayer, routeLayer, hullLayer, markerLayer, clusterLayer],
+      layers: [tileLayer, buildingProbe.layer, heatmapLayer, routeLayer, hullLayer, markerLayer, clusterLayer, photoLayer],
       view: new View({ center: fromLonLat([-98.5795, 39.8283]), zoom: 2 }),
       overlays: [tooltipOverlay, buildingProbe.overlay],
     });
@@ -328,6 +357,11 @@ export default function Atlas({ sidebarCollapsed = false }) {
         return Math.max(0, Math.hypot(fx - x, fy - y) / resolution - radius);
       };
 
+      const photoEdge = PIN_SIZE / 2 + EDGE_SOFTNESS;
+      collect(photoLayer, photoClusterSource, photoEdge + HIT_TOLERANCE, (feature) => {
+        const [fx, fy] = feature.getGeometry().getCoordinates();
+        return Math.max(0, Math.max(Math.abs(fx - x), Math.abs(fy - y)) / resolution - photoEdge);
+      });
       const markerEdge = MARKER_RADIUS + MARKER_STROKE / 2 + EDGE_SOFTNESS;
       const clusterEdge = (size) => clusterRadius(size) + CLUSTER_STROKE / 2 + EDGE_SOFTNESS;
       collect(clusterLayer, clusterSource, clusterEdge(Infinity) + HIT_TOLERANCE, (feature) => {
@@ -353,6 +387,19 @@ export default function Atlas({ sidebarCollapsed = false }) {
 
     // Tooltip markup is built on hover rather than stored on every feature.
     const buildTooltipHtml = (feature) => {
+      if (isPhotoCluster(feature)) {
+        const members = feature.get('features');
+        if (members.length > 1) return `<div style="font-weight:600;">${members.length} photos</div>`;
+        const photo = members[0].get('photo');
+        const placed = photo.location?.source === 'route'
+          ? '<div class="tooltip-row"><span class="tooltip-label">Placed by journey timing</span></div>'
+          : '';
+        return `
+          <div class="tooltip-row"><span class="tooltip-label">Journey:</span><span class="tooltip-value">${escapeHtml(photo.routeName)}</span></div>
+          ${photo.takenAt ? `<div class="tooltip-row"><span class="tooltip-label">Taken:</span><span class="tooltip-value">${escapeHtml(formatPhotoTime(photo))}</span></div>` : ''}
+          ${placed}
+        `;
+      }
       const kind = feature.get('tooltipKind');
       if (kind === 'route') {
         const dist = (convertDistanceRef.current(feature.get('routeDistance')) ?? 0).toFixed(1);
@@ -422,6 +469,12 @@ export default function Atlas({ sidebarCollapsed = false }) {
       let isInteractive = false;
       forEachAtlasFeatureAt(pending.coordinate, (feature) => {
         const inner = feature.get('features');
+        if (isPhotoCluster(feature)) {
+          foundFeature = feature;
+          foundCoord = feature.getGeometry().getCoordinates();
+          isInteractive = true;
+          return true;
+        }
         if (inner && inner.length > 1) {
           hoveredCluster = feature;
           isInteractive = true;
@@ -486,8 +539,10 @@ export default function Atlas({ sidebarCollapsed = false }) {
     const hitAtlasFeature = (coordinate) => {
       let routeId = null;
       let clusterFeatures = null;
+      let photoFeatures = null;
       forEachAtlasFeatureAt(coordinate, (feature) => {
         const inner = feature.get('features');
+        if (isPhotoCluster(feature)) { photoFeatures = inner; return true; }
         if (inner && inner.length > 1) { clusterFeatures = inner; return true; }
         if (inner && inner.length === 1) {
           const innerId = inner[0].get('routeId');
@@ -498,7 +553,25 @@ export default function Atlas({ sidebarCollapsed = false }) {
         if (id) { routeId = id; return true; }
         return false;
       });
-      return { routeId, clusterFeatures };
+      return { routeId, clusterFeatures, photoFeatures };
+    };
+
+    // Zooms in on a photo cluster, or opens the viewer once zooming can't separate it.
+    const showPhotoCluster = (members) => {
+      const view = map.getView();
+      const coords = members.map((f) => f.getGeometry().getCoordinates());
+      const extent = boundingExtent(coords);
+      const spreadPx = Math.max(extent[2] - extent[0], extent[3] - extent[1]) / view.getResolution();
+      const zoom = view.getZoom();
+      if (members.length === 1 || spreadPx * 2 ** (PHOTO_MAX_ZOOM - zoom) < PHOTO_CLUSTER_PX) {
+        openPhotos(members.map((f) => f.get('photo')).sort((a, b) => photoTime(a) - photoTime(b)));
+        return;
+      }
+      view.fit(extent, {
+        padding: fitPadding(sidebarRef.current, mapRef.current, 80),
+        duration: 300,
+        maxZoom: Math.min(PHOTO_MAX_ZOOM, Math.max(zoom + 2, 15)),
+      });
     };
 
     // The pointer event of the last click a cluster or route consumed.
@@ -508,9 +581,16 @@ export default function Atlas({ sidebarCollapsed = false }) {
     let consumedClick = null;
 
     const onMapClick = (evt) => {
-      const { routeId, clusterFeatures } = hitAtlasFeature(evt.coordinate);
-      consumedClick = (routeId || clusterFeatures) ? evt.originalEvent : null;
+      const { routeId, clusterFeatures, photoFeatures } = hitAtlasFeature(evt.coordinate);
+      consumedClick = (routeId || clusterFeatures || photoFeatures) ? evt.originalEvent : null;
 
+      if (photoFeatures) {
+        clearHull();
+        buildingProbe.clear();
+        hideTooltip();
+        showPhotoCluster(photoFeatures);
+        return;
+      }
       if (clusterFeatures) {
         // clearHull() rather than hullSource.clear(), so the hover memo above
         // does not think the hull it drew for this cluster is still on screen.
@@ -540,8 +620,8 @@ export default function Atlas({ sidebarCollapsed = false }) {
     // unchanged; this only runs when the click landed on bare map.
     const onSingleClick = (evt) => {
       if (evt.originalEvent === consumedClick) return;
-      const { routeId, clusterFeatures } = hitAtlasFeature(evt.coordinate);
-      if (routeId || clusterFeatures) return;
+      const { routeId, clusterFeatures, photoFeatures } = hitAtlasFeature(evt.coordinate);
+      if (routeId || clusterFeatures || photoFeatures) return;
       buildingProbe.probe(evt.coordinate);
     };
     map.on('singleclick', onSingleClick);
@@ -598,6 +678,10 @@ export default function Atlas({ sidebarCollapsed = false }) {
     clusterLayer.setVisible(showMarkers && clusterMarkers);
   }, [showMarkers, clusterMarkers]);
 
+  useEffect(() => {
+    photoLayerRef.current?.setVisible(showPhotos && mapMode === 'lines');
+  }, [showPhotos, mapMode]);
+
   const clearMapLayers = () => {
     // Features are about to be replaced, so anything we fetched detail for is gone.
     detailCoverageRef.current = null;
@@ -625,6 +709,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
         renderRoutes(data.routes || []);
         if (!shouldPreload) loadDetailRoutes();
       }
+      loadPhotos(initialStart, initialEnd);
 
       if (data.bounds) {
         const sw = lonLat(data.bounds.southwest);
@@ -640,6 +725,35 @@ export default function Atlas({ sidebarCollapsed = false }) {
     } catch (err) { console.error(err); }
     setLoading(false);
     loaderRef.current?.finish();
+  };
+
+  const loadPhotos = async (start, end) => {
+    try {
+      const data = await fetchPhotoMap();
+      allPhotosRef.current = data.photos || [];
+      setPhotoCounts({
+        placed: allPhotosRef.current.length,
+        byRoute: allPhotosRef.current.filter((p) => p.location?.source === 'route').length,
+        unplaced: data.unplaced || 0,
+      });
+      renderPhotos(getFilteredPhotos(start, end));
+    } catch (err) {
+      console.error('Failed to load the photo map:', err);
+    }
+  };
+
+  const renderPhotos = (photos) => {
+    const source = photoSourceRef.current;
+    const clusterSource = photoClusterSourceRef.current;
+    if (!source || !clusterSource) return;
+    clusterSource.setSource(null);
+    source.clear();
+    source.addFeatures(photos.map((photo) => {
+      const f = new Feature({ geometry: new Point(fromLonLat([photo.location.lon, photo.location.lat])) });
+      f.set('photo', photo);
+      return f;
+    }));
+    clusterSource.setSource(source);
   };
 
   const loadDetailRoutes = async () => {
@@ -857,6 +971,10 @@ export default function Atlas({ sidebarCollapsed = false }) {
     return filterByDateRange(routes, route => new Date(route.startTime).getTime(), start, end);
   };
 
+  const getFilteredPhotos = (start = startDate, end = endDate) => (
+    filterByDateRange(allPhotosRef.current, photoTime, start, end)
+  );
+
   const recomputeFilteredStats = (start = startDate, end = endDate) => {
     const allStart = stats.earliestDate ? stats.earliestDate.split('T')[0] : '';
     const allEnd = stats.latestDate ? stats.latestDate.split('T')[0] : '';
@@ -872,6 +990,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
       return;
     }
     renderRoutes(getFilteredRoutes(allRoutesRef.current, start, end));
+    renderPhotos(getFilteredPhotos(start, end));
     if (!preloadedRef.current) loadDetailRoutes();
   };
 
@@ -984,6 +1103,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
                   { label: 'Show Start/End Markers', checked: showMarkers, onChange: setShowMarkers },
                   { label: 'Cluster Nearby Markers', checked: clusterMarkers, onChange: setClusterMarkers },
                   { label: 'Color by Date', checked: colorByDate, onChange: setColorByDate },
+                  { label: 'Show Photos', checked: showPhotos, onChange: setShowPhotos },
                 ].map(t => (
                   <label key={t.label} className="toggle-item">
                     <span className="toggle-label">{t.label}</span>
@@ -994,6 +1114,13 @@ export default function Atlas({ sidebarCollapsed = false }) {
                   </label>
                 ))}
               </div>
+              {showPhotos && photoCounts && (photoCounts.placed > 0 || photoCounts.unplaced > 0) && (
+                <p className="photo-map-note">
+                  {formatNumber(photoCounts.placed)} on the map
+                  {photoCounts.byRoute > 0 && ` (${formatNumber(photoCounts.byRoute)} placed by journey timing)`}
+                  {photoCounts.unplaced > 0 && ` · ${formatNumber(photoCounts.unplaced)} without a time or location`}
+                </p>
+              )}
               <div className="control-group">
                 <label>Line Opacity</label>
                 <input type="range" min="0.1" max="1" step="0.1" value={opacity} onChange={e => setOpacity(+e.target.value)} />
@@ -1041,6 +1168,22 @@ export default function Atlas({ sidebarCollapsed = false }) {
             Heatmap
           </button>
         </div>
+
+        <PhotoViewer
+          photos={viewer?.photos}
+          currentIndex={viewer?.index ?? 0}
+          open={viewer != null}
+          onClose={() => setViewer(null)}
+          onNavigate={(index) => setViewer((v) => (v ? { ...v, index } : v))}
+          renderCaption={(photo) => (
+            <>
+              <button type="button" className="photo-map-journey-link" onClick={() => navigate(`/journeys?routeId=${photo.routeId}`)}>
+                {photo.routeName}
+              </button>
+              {photo.takenAt && <span className="photo-map-taken">{formatPhotoTime(photo)}</span>}
+            </>
+          )}
+        />
 
         {loading && (
           <div className="loading-overlay">

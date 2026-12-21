@@ -8,6 +8,7 @@ const { mediaKind, MAX_PHOTO_BYTES, UPLOAD_IDLE_MS } = require('../middleware/st
 const { MAX_VIDEO_UPLOAD_MB } = require('../config');
 const mediaStorage = require('../utils/mediaStorage');
 const { addMedia } = require('../utils/mediaIngest');
+const { placeMediaOnRoute } = require('../utils/photoPlacement');
 const { getCapabilities } = require('../utils/video');
 const { enqueueMediaJob } = require('../utils/mediaQueue');
 const { formatBytes } = require('../utils/format');
@@ -68,7 +69,10 @@ async function finishUpload(userId, row, partPath) {
         try {
             added = await withTenantClient(userId, async (db) => {
                 const { rows } = await db.query('SELECT 1 FROM routes WHERE id = $1', [row.route_id]);
-                return rows.length === 0 ? null : addMedia(db, row.route_id, file, { canProcessVideo });
+                if (rows.length === 0) return null;
+                const media = await addMedia(db, row.route_id, file, { canProcessVideo });
+                if (media.photo) await placeMediaOnRoute(db, row.route_id);
+                return media;
             });
         } catch (err) {
             // Put the bytes back where a retried last piece will find them.

@@ -496,6 +496,20 @@ const TENANT_MIGRATIONS = [
       `);
     },
   },
+  {
+    // geo_source: 'exif' (the file's own GPS) or 'route' (placed along the journey by taken_at).
+    name: '2026-12-20-photo-capture',
+    async up(db, { schema }) {
+      const q = quoteIdent(schema);
+      await db.query(`
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS taken_at TIMESTAMPTZ;
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS lon DOUBLE PRECISION;
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS geo_source TEXT;
+        ALTER TABLE ${q}.photos ADD COLUMN IF NOT EXISTS capture_read BOOLEAN NOT NULL DEFAULT FALSE;
+      `);
+    },
+  },
 ];
 
 async function createTenantTables(schema) {
@@ -969,6 +983,8 @@ function toApiPhoto(row) {
     // NULL status = rows from before video support, which are always ready.
     status: row.status || 'ready',
     hasOriginal: Boolean(row.original_filename),
+    takenAt: row.taken_at ? row.taken_at.toISOString() : null,
+    location: row.lat != null && row.lon != null ? { lat: row.lat, lon: row.lon, source: row.geo_source } : null,
   };
   if (isVideo) {
     photo.posterFilename = row.poster_filename || null;

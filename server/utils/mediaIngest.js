@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { toApiPhoto } = require('../db');
 const { mediaKind, MAX_PHOTO_BYTES } = require('../middleware/storage');
 const mediaStorage = require('./mediaStorage');
+const { readPhotoCapture } = require('./mediaCapture');
 
 // Browsers (notably on Windows) may send no usable type; the video row needs a video/* one.
 const VIDEO_MIME_BY_EXT = {
@@ -53,13 +54,16 @@ async function addMedia(db, routeId, file, { canProcessVideo }) {
     // JPEGs are ready as uploaded; HEIC becomes a JPEG in the background.
     const heic = isHeic(file);
     const photoId = `photo-${crypto.randomBytes(8).toString('hex')}`;
+    const capture = await readPhotoCapture(file.path).catch(() => null);
     const { rows } = await db.query(`
-        INSERT INTO photos (id, route_id, filename, original_name, mimetype, size, uploaded_at, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO photos (id, route_id, filename, original_name, mimetype, size, uploaded_at, status,
+                            taken_at, lat, lon, geo_source, capture_read)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE)
         RETURNING *
     `, [
         photoId, routeId, mediaStorage.toStoredName(file.path), file.originalname,
         heic ? 'image/heic' : file.mimetype, file.size, uploadedAt, heic ? 'processing' : null,
+        capture?.takenAt ?? null, capture?.lat ?? null, capture?.lon ?? null, capture?.lat != null ? 'exif' : null,
     ]);
     return {
         photo: toApiPhoto(rows[0]),

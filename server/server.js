@@ -14,6 +14,7 @@ const { backfillWindDirections } = require('./utils/weather');
 const { linkAllArchivesOnce } = require('./utils/uploadArchive');
 const { refreshAllDerived, flushDerived } = require('./utils/journeyDerived');
 const { fillMissingTravelModes } = require('./utils/routeRecords');
+const { backfillPhotoCapture } = require('./utils/photoCaptureBackfill');
 const { sweepAbandonedUploads } = require('./routes/mediaUploads');
 const { PORT, CLIENT_DIST, PUBLIC_URL, IS_PRODUCTION } = require('./config');
 const log = require('./utils/logger');
@@ -163,6 +164,14 @@ function backfillWindDirectionsInBackground() {
         .catch((err) => log.scope('weather').error('wind direction backfill failed', err));
 }
 
+function backfillPhotoCaptureInBackground() {
+    backfillPhotoCapture()
+        .then((read) => {
+            if (read > 0) log.scope('photo-map').success(`time or place read from ${read} photo${read === 1 ? '' : 's'}`);
+        })
+        .catch((err) => log.scope('photo-map').error('photo location backfill failed', err));
+}
+
 // Requests that need derived data before this finishes compute it on demand.
 function refreshDerivedInBackground() {
     const scoped = log.scope('derived');
@@ -235,6 +244,7 @@ async function startServer() {
             log.ready({ port: PORT, startedAt, publicUrl: PUBLIC_URL });
             backfillWindDirectionsInBackground();
             refreshDerivedInBackground();
+            backfillPhotoCaptureInBackground();
         });
         // Node's default requestTimeout cut off large video uploads; bodyDeadline in app.js
         // sets per-route limits instead.

@@ -89,13 +89,15 @@ async function insertPhotoRow(db, routeId, ph) {
     await db.query(`
         INSERT INTO photos (
             id, route_id, filename, original_name, mimetype, size, uploaded_at,
-            poster_filename, duration_ms, width, height, status, original_filename, original_size
+            poster_filename, duration_ms, width, height, status, original_filename, original_size,
+            taken_at, lat, lon, geo_source, capture_read
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
     `, [
         ph.id, routeId, ph.filename, ph.original_name, ph.mimetype, ph.size, ph.uploaded_at,
         ph.poster_filename ?? null, ph.duration_ms ?? null, ph.width ?? null, ph.height ?? null, ph.status ?? null,
         ph.original_filename ?? null, ph.original_size ?? null,
+        ph.taken_at ?? null, ph.lat ?? null, ph.lon ?? null, ph.geo_source ?? null, ph.capture_read ?? false,
     ]);
 }
 

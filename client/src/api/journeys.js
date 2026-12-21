@@ -367,6 +367,12 @@ export async function importFlight(params) {
   return res.json();
 }
 
+export async function fetchPhotoMap() {
+  const res = await apiFetch(`${API_BASE}/photo-map`);
+  if (!res.ok) throw new Error('Failed to fetch the photo map');
+  return res.json();
+}
+
 export async function fetchHeatmapGrid(params = {}) {
   const query = new URLSearchParams();
   if (params.start) query.set('start', params.start);
