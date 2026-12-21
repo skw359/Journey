@@ -387,7 +387,7 @@
 @media (max-width: 680px) {
   .journey-top-content { padding: 14px 18px 22px; gap: 5px; }
   /* Leave room for the journey actions in the top right corner */
-  .jto-eyebrow { padding-right: 132px; }
+  .jto-eyebrow { padding-right: 174px; }
   .jto-meta { gap: 4px 14px; }
   .jto-meta-item { font-size: 0.95em; }
   .jto-title { font-size: 1.4em; }

@@ -20,8 +20,6 @@ const UnitsContext = createContext(null);
 
 export function UnitsProvider({ children }) {
   const { user, updateUser } = useAuth();
-  const unitPreference = normalizeUnitPreference(user?.unitPreference);
-  const isMetric = isMetricPreference(unitPreference);
 
   const setUnitPreference = useCallback(async (nextUnitPreference) => {
     const normalized = normalizeUnitPreference(nextUnitPreference);
@@ -29,6 +27,17 @@ export function UnitsProvider({ children }) {
     updateUser({ unitPreference: normalizeUnitPreference(result.unitPreference) });
     return normalizeUnitPreference(result.unitPreference);
   }, [updateUser]);
+
+  return (
+    <UnitsOverride preference={user?.unitPreference} onChange={setUnitPreference}>
+      {children}
+    </UnitsOverride>
+  );
+}
+
+export function UnitsOverride({ preference, onChange: setUnitPreference, children }) {
+  const unitPreference = normalizeUnitPreference(preference);
+  const isMetric = isMetricPreference(unitPreference);
 
   const value = useMemo(() => ({
     unitPreference,

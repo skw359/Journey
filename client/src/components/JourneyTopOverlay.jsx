@@ -1,4 +1,4 @@
-import { Footprints, Bike, Car, Plane, TrainFront, TrainFrontTunnel, Pencil, Merge, Trash2, Undo2, RotateCcw, Ruler, MapPin, Route, Clock, Gauge, Zap, Sparkles } from 'lucide-react';
+import { Footprints, Bike, Car, Plane, TrainFront, TrainFrontTunnel, Pencil, Merge, Trash2, Undo2, RotateCcw, Ruler, MapPin, Route, Clock, Gauge, Zap, Sparkles, Share2 } from 'lucide-react';
 import { TravelModeIcon } from './TravelModeBadge';
 import { getTravelModeLabel } from '../utils/travelModes';
 import { useUnits } from '../context/UnitsContext';
@@ -36,6 +36,7 @@ export default function JourneyTopOverlay({
   onToggleTravelModeDropdown,
   onUpdateTravelMode,
   onRename,
+  onShare,
   onCombine,
   onDelete,
   onUndoCombine,
@@ -63,7 +64,7 @@ export default function JourneyTopOverlay({
     <div className="journey-top-overlay" data-mode={mode}>
       <div className="journey-top-gradient" aria-hidden="true" />
 
-      {(canMeasure || showUndo || onCombine || onDelete || onRestore || onPermanentDelete) && (
+      {(canMeasure || showUndo || onShare || onCombine || onDelete || onRestore || onPermanentDelete) && (
         <div className="journey-top-actions">
           {canMeasure && (
             <button
@@ -80,6 +81,11 @@ export default function JourneyTopOverlay({
           {showUndo && onUndoCombine && (
             <button className="jto-icon-btn" onClick={onUndoCombine} title="Undo Combine">
               <Undo2 size={18} />
+            </button>
+          )}
+          {onShare && (
+            <button className="jto-icon-btn" onClick={onShare} title="Share Journey" aria-label="Share Journey">
+              <Share2 size={18} />
             </button>
           )}
           {onCombine && (

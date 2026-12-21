@@ -63,6 +63,10 @@ Authenticated routes:
 - `/review/:year?` -> Year in Review (linked from the Fun Stats banner)
 - `/api-docs` and `/api.html` -> API docs UI
 
+Open to everyone, signed in or not:
+
+- `/shared/:token` -> Shared journey
+
 ## API Client Modules
 
 `client/src/api/`:
@@ -70,6 +74,7 @@ Authenticated routes:
 - `auth.js` -> auth + avatar + migration actions, invite check
 - `admin.js` -> invites and account management (admin)
 - `journeys.js` -> journey CRUD, photos, map/heatmap endpoints, combine/undo
+- `shares.js` -> share links, and the public shared journey
 - `pairing.js` -> pairing tokens (a new token, shown once, for each QR code)
 - `settings.js` -> units, storage, weather (sounding by journey id), flight settings, read-only database info
 
@@ -153,6 +158,12 @@ Key features:
 - the Earth scene (`components/EarthMoon.jsx`) draws a turning dotted globe from Natural Earth land outlines (`public/world-land-110m.json`, see its `.LICENSE.txt`), the Moon in orbit, and the year's distance traced as laps of the equator; it only animates while on screen
 - sound is off until switched on (button, or "Play with sound"); `utils/yearReviewSound.js` synthesizes an ambient loop and small effects with Web Audio, so there are no audio files, and remembers the choice
 - scenes reveal on scroll; under `prefers-reduced-motion` everything is shown in place and the globe stands still
+
+## `SharedJourney` (`/shared/:token`)
+
+- one journey, read-only: the Dashboard's map, stats, charts and photos without editing, building lookups or soundings
+- units start as the visitor's own if signed in, otherwise the owner's, with a mi/km switch
+- links are made from the share button on a journey (`components/ShareModal.jsx`) and listed under Settings → Journeys
 
 ## `ApiDocs` (`/api-docs`)
 

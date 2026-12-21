@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { getNamingSettings, updateNamingSettings } from '../../api/settings';
 import { SettingsCard, ToggleRow } from './parts';
 import NameSuggestionsCard from './NameSuggestionsCard';
+import SharedLinksCard from './SharedLinksCard';
 
 export default function JourneysSection() {
   const [enabled, setEnabled] = useState(true);
@@ -52,6 +53,7 @@ export default function JourneysSection() {
         {error && <div className="settings-inline-error">{error}</div>}
       </SettingsCard>
       {loaded && enabled && <NameSuggestionsCard />}
+      <SharedLinksCard />
     </>
   );
 }

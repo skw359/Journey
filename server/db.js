@@ -225,6 +225,24 @@ const GLOBAL_MIGRATIONS = [
       `);
     },
   },
+  {
+    name: '2026-12-21-journey-shares',
+    async up(db) {
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS journey_shares (
+          id TEXT PRIMARY KEY,
+          token TEXT UNIQUE NOT NULL,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          route_id TEXT NOT NULL,
+          hide_meters INTEGER NOT NULL,
+          include_photos BOOLEAN NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          expires_at TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS idx_journey_shares_route ON journey_shares(user_id, route_id);
+      `);
+    },
+  },
 ];
 
 function tenantBaseline(schema) {

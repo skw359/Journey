@@ -29,6 +29,12 @@ export function previewFilename(item) {
   return isVideo(item) ? item.posterFilename || null : item.filename;
 }
 
+// Items on a shared page carry their own `urls`.
+export const thumbUrl = (item) => (item.urls ? item.urls.thumb : `/photos/thumb/${previewFilename(item)}`);
+export const imageUrl = (item) => (item.urls ? item.urls.image : `/photos/${previewFilename(item)}`);
+export const videoUrl = (item) => (item.urls ? item.urls.video : `/photos/${item.filename}`);
+export const hasPoster = (item) => Boolean(item.urls ? item.hasPoster : item.posterFilename);
+
 // Matches the server's journey cover: the first item (upload order) that has a preview image.
 export function coverFilename(items) {
   for (const item of items || []) {

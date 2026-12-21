@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback } from 'react';
 import { Plus, X, Image, Play, Film, AlertCircle } from 'lucide-react';
-import { ACCEPT_ATTR, isAcceptedFile, isVideo, describeMedia, formatVideoDuration } from '../utils/media';
+import { ACCEPT_ATTR, hasPoster, isAcceptedFile, isVideo, describeMedia, formatVideoDuration, thumbUrl } from '../utils/media';
 import './PhotoGallery.css';
 
 // Stands in for an upload the server is still converting, or couldn't convert.
@@ -27,8 +27,8 @@ function MediaStatus({ item }) {
 function VideoThumb({ video }) {
   return (
     <>
-      {video.posterFilename
-        ? <img src={`/photos/thumb/${video.posterFilename}`} alt={video.originalName} loading="lazy" decoding="async" />
+      {hasPoster(video)
+        ? <img src={thumbUrl(video)} alt={video.originalName || ''} loading="lazy" decoding="async" />
         : <Film size={56} strokeWidth={1.5} className="video-placeholder" />}
       <div className="video-play-badge"><Play size={22} fill="currentColor" /></div>
       {video.durationMs > 0 && <span className="video-duration">{formatVideoDuration(video.durationMs)}</span>}
@@ -48,6 +48,7 @@ export default function PhotoGallery({
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const dragCounter = useRef(0);
+  const canEdit = Boolean(onUpload);
 
   const handleChange = (e) => {
     const files = Array.from(e.target.files);
@@ -90,17 +91,17 @@ export default function PhotoGallery({
   return (
     <div
       className={`photos-section${dragging ? ' drag-over' : ''}`}
-      onDragEnter={handleDragEnter}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      onDragEnter={canEdit ? handleDragEnter : undefined}
+      onDragOver={canEdit ? handleDragOver : undefined}
+      onDragLeave={canEdit ? handleDragLeave : undefined}
+      onDrop={canEdit ? handleDrop : undefined}
     >
       <div className="photos-header">
         <div>
           <h3>Photos &amp; Videos</h3>
           <div className="photo-count">{describeMedia(photos, ' · ')}</div>
         </div>
-        {photos?.length > 0 && (
+        {canEdit && photos?.length > 0 && (
           <button className="add-photos-btn" onClick={triggerUpload}>
             <Plus size={18} />
             Add Media
@@ -142,20 +143,22 @@ export default function PhotoGallery({
                   ? <MediaStatus item={photo} />
                   : isVideo(photo)
                     ? <VideoThumb video={photo} />
-                    : <img src={`/photos/thumb/${photo.filename}`} alt={photo.originalName} loading="lazy" decoding="async" />}
-                <button
-                  className="photo-delete-btn"
-                  onClick={(e) => { e.stopPropagation(); onDeletePhoto(photo); }}
-                >
-                  <X size={18} />
-                </button>
+                    : <img src={thumbUrl(photo)} alt={photo.originalName || ''} loading="lazy" decoding="async" />}
+                {onDeletePhoto && (
+                  <button
+                    className="photo-delete-btn"
+                    onClick={(e) => { e.stopPropagation(); onDeletePhoto(photo); }}
+                  >
+                    <X size={18} />
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
       )}
 
-      {!uploading && (!photos || photos.length === 0) && (
+      {canEdit && !uploading && (!photos || photos.length === 0) && (
         <div className="empty-photos" onClick={triggerUpload} title="Add photos or videos">
           <Image size={64} strokeWidth={1.5} />
           <p>No photos or videos yet<br />Drag &amp; drop photos or videos here, or click to browse</p>

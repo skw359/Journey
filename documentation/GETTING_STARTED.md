@@ -103,7 +103,7 @@ MIN_ROUTE_MILES=0.25
 
 Important:
 
-- `PUBLIC_URL` should be your final HTTPS domain (not HTTP, not localhost). Pairing QR codes and invite links use it.
+- `PUBLIC_URL` should be your final HTTPS domain (not HTTP, not localhost). Pairing QR codes, invite links and share links use it.
 - `SESSION_SECRET` must be a long random value; the server refuses to start without it when `NODE_ENV=production`. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
 - Journey trusts one reverse proxy in front of it (the nginx below) for the client address and HTTPS. If it faces the internet directly, add `TRUST_PROXY=false`.
 - `DATABASE_URL` is the only way to choose the database; changing it needs a restart.

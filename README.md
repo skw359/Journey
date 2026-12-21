@@ -20,6 +20,7 @@ Some of its main features include:
 - **Travel stats:** Look back at your longest journeys, fastest trips, elevation changes, and other statistics.
 - **Automatic travel detection:** Identify whether a journey was made on foot, by bike or other micromobility, or by vehicle.
 - **Photos and videos:** Attach memories to individual trips so you can revisit more than just the route.
+- **Share links:** Send someone a read-only page for one journey, with its start and end hidden and an expiry date.
 - **Journey management:** Rename, organize, combine, and edit recorded trips.
 
 Journey doesn't include advertising trackers or application telemetry. Some optional features and map services still make requests to external providers (like weather), but your complete travel history isn't sent to a third-party tracking platform.

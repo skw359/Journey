@@ -13,6 +13,8 @@ const { refreshDerivedSoon } = require('../utils/journeyDerived');
 const { parseTimeZone } = require('../utils/timeZone');
 const log = require('../utils/logger').scope('journeys');
 const { requeueProcessing } = require('../utils/mediaQueue');
+const { sampleRoute } = require('../utils/sampleRoute');
+const { revokeShares } = require('../utils/shares');
 const {
     startGeoBackfill,
     stopGeoBackfill,
@@ -355,21 +357,6 @@ router.get('/:id', async (req, res) => {
             ? Math.max(parsedMaxPoints, 0)
             : null;
 
-        function sampleIndices(total, max) {
-            if (max <= 0 || total <= max) {
-                return Array.from({ length: total }, (_, i) => i);
-            }
-            if (max === 1) return [0];
-            if (max === 2) return [0, total - 1];
-            const step = (total - 1) / (max - 1);
-            const indices = [0];
-            for (let i = 1; i < max - 1; i++) {
-                indices.push(Math.floor(i * step));
-            }
-            indices.push(total - 1);
-            return indices;
-        }
-
         await withTenantClient(req.userId, async (db) => {
             const [routeResult, waypointsResult, photosResult] = await Promise.all([
                 db.query('SELECT * FROM routes WHERE id = $1', [req.params.id]),
@@ -382,29 +369,7 @@ router.get('/:id', async (req, res) => {
             }
 
             const route = toApiRoute(routeResult.rows[0], waypointsResult.rows, photosResult.rows);
-            const fullCoords = Array.isArray(route.coordinates) ? route.coordinates : [];
-            route.totalPoints = fullCoords.length;
-            route.isFullResolution = true;
-
-            if (maxPoints != null && maxPoints > 0 && fullCoords.length > maxPoints) {
-                const keep = sampleIndices(fullCoords.length, maxPoints);
-                const projectSeries = (series) => {
-                    if (!Array.isArray(series) || series.length === 0) return [];
-                    return keep.map((idx) => {
-                        const sourceIdx = Math.min(idx, series.length - 1);
-                        return series[sourceIdx];
-                    });
-                };
-
-                route.coordinates = keep.map((idx) => fullCoords[idx]);
-                route.profileTimeMs = projectSeries(route.profileTimeMs);
-                route.profileDistMi = projectSeries(route.profileDistMi);
-                route.profileElevM = projectSeries(route.profileElevM);
-                route.profileSpeedMph = projectSeries(route.profileSpeedMph);
-                route.isFullResolution = false;
-            }
-
-            res.json(route);
+            res.json(sampleRoute(route, maxPoints));
         });
     } catch (err) {
         log.error('GET /api/routes/:id error:', err);
@@ -488,10 +453,13 @@ router.patch('/:id/travel-mode', express.json(), async (req, res) => {
 // Photo files are kept on disk so a restore can re-link them.
 router.delete('/:id', async (req, res) => {
     try {
-        const result = await withTenantTransaction(req.userId, (db) => trashExistingRoute(db, req.params.id, {
-            origin: TRASH_ORIGIN.USER_DELETED,
-            reason: 'Deleted from journeys',
-        }));
+        const result = await withTenantTransaction(req.userId, async (db) => {
+            await revokeShares(db, req.userId, [req.params.id]);
+            return trashExistingRoute(db, req.params.id, {
+                origin: TRASH_ORIGIN.USER_DELETED,
+                reason: 'Deleted from journeys',
+            });
+        });
         if (!result) return res.status(404).json({ error: 'Journey not found' });
         res.status(200).json({ message: 'Journey moved to Trash', trashId: result.trashId });
     } catch (err) {
@@ -685,6 +653,9 @@ router.post('/combine', webOnly, express.json(), async (req, res) => {
                 [primaryId, ...columnNames.map((col) => columns[col])]
             );
 
+            // A link to one of these was never meant to show the others.
+            await revokeShares(db, req.userId, journeyIds);
+
             const secondaryIds = routes.slice(1).map((r) => r.id);
             await db.query('UPDATE waypoints SET route_id = $1 WHERE route_id = ANY($2)', [primaryId, secondaryIds]);
             await db.query('UPDATE photos SET route_id = $1 WHERE route_id = ANY($2)', [primaryId, secondaryIds]);
@@ -748,6 +719,7 @@ router.post('/:id/undo-combine', webOnly, express.json(), async (req, res) => {
                 return match ? match.route.id : primaryId;
             };
 
+            await revokeShares(db, req.userId, [combinedId]);
             await db.query('DELETE FROM routes WHERE id = $1', [combinedId]);
 
             for (const entry of sources) {

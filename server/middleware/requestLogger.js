@@ -26,7 +26,8 @@ function isNoisy(pathname) {
 
 module.exports = function requestLogger(req, res, next) {
     const startedAt = process.hrtime.bigint();
-    const pathname = req.originalUrl.split('?')[0];
+    // A share link's token is its only credential, so it stays out of the log.
+    const pathname = req.originalUrl.split('?')[0].replace(/^((?:\/api)?\/shared\/)[^/]+/, '$1***');
 
     res.on('finish', () => {
         // Errors are always worth showing, even on otherwise-muted paths.

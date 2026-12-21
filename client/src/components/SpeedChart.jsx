@@ -56,7 +56,7 @@ export default function SpeedChart({ route, onPointClick }) {
         if (elements?.length > 0) onPointClick?.(elements[0].index, route);
       },
       onHover: (event, chartElement) => {
-        event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+        event.native.target.style.cursor = onPointClick && chartElement[0] ? 'pointer' : 'default';
       },
       plugins: {
         legend: { display: false },
@@ -70,7 +70,7 @@ export default function SpeedChart({ route, onPointClick }) {
                 : `Distance: ${(convertedDistance ?? 0).toFixed(2)} ${distanceUnit}`;
             },
             label: (ctx) => `Speed: ${ctx.parsed.y.toFixed(1)} ${speedUnit}`,
-            footer: () => 'Click to delete this point',
+            footer: () => (onPointClick ? 'Click to delete this point' : ''),
           },
         },
         zoom: {

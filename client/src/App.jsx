@@ -29,6 +29,7 @@ const YearInReview = lazy(loadYearInReview);
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const DataMigration = lazy(() => import('./pages/DataMigration'));
+const SharedJourney = lazy(() => import('./pages/SharedJourney'));
 
 const PAGE_TRANSITION_MS = 200;
 
@@ -157,6 +158,18 @@ export default function App() {
       }, PAGE_TRANSITION_MS);
     }, PAGE_TRANSITION_MS);
   }, [location, displayLocation]);
+
+  // Open to anyone with the link, signed in or not.
+  if (location.pathname.startsWith('/shared/')) {
+    return (
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/shared/:token" element={<SharedJourney />} />
+          <Route path="*" element={<SharedJourney />} />
+        </Routes>
+      </Suspense>
+    );
+  }
 
   if (isLoading) {
     return (

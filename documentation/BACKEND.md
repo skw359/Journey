@@ -133,6 +133,7 @@ Core/global tables:
 - `session`
 - `pairing_tokens` (`token_hash`, `pending_until`)
 - `invites`
+- `journey_shares`
 - `app_config`
 - `schema_migrations` (scope + name of every migration applied)
 - legacy shared: `routes`, `waypoints`, `photos`
@@ -261,6 +262,24 @@ Point deletion and statistics (`server/utils/journeyStats.js`, shared by upload,
 - the journey row is locked for the edit; indices must be whole numbers in range; profiles that don't line up with the coordinates are refused (`409`)
 
 Undo-combine keeps changes made after combining: photos added later go to the earliest journey, deleted photos stay deleted, renamed waypoints keep their names. If points were deleted from the combined journey since, undo answers `409` (`code: edited_since_combine`) unless `force: true`.
+
+## Share links
+
+A link (`/shared/<token>`) shows one journey, read-only, to anyone who has it. Owners manage links under `/api/shares` (session only); visitors read `/api/shared` without a session.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/api/shares` | session | Working links with their `url`; `?routeId=` for one journey |
+| `POST` | `/api/shares` | session | `{ routeId, expiresInDays?, hideMeters?, includePhotos? }`. `expiresInDays` 1–365 (default 7) or `null` for no expiry; `hideMeters` 0, 400 (default), 800 or 1600; `409` if too little of the route would be left |
+| `DELETE` | `/api/shares/:id` | session | Turn a link off |
+| `GET` | `/api/shared/:token` | none | The journey as shared, at most 5,000 points, plus the owner's units |
+| `GET` | `/api/shared/:token/media/:photoId/:variant` | none | `thumb`, `image` or `video` |
+
+- every point, saved spot and placed photo inside a circle around the start and the end is left out, wherever in the journey it comes, and the statistics are recomputed from what remains. The circle is centred on a grid cell rather than the endpoint, so its edge doesn't give the endpoint away, and always covers at least `hideMeters` around it
+- media is always a copy without metadata (`thumbs/*-share.*`, made on first view): stored JPEGs and MP4s can hold the GPS position they were taken at
+- with the ends hidden, photos taken outside the recording are left out too; ones with neither a time nor a place are shared
+- links follow later edits to the journey; deleting, combining or undoing a combine turns its links off for good
+- tokens are kept readable in `journey_shares`, so a link can be copied again, and are masked in the request log
 
 ## Upload
 
@@ -493,6 +512,7 @@ Copying the files while the server is stopped (or right after the dump) keeps th
   - `yearReview`: years cut in the viewer's zone, totals and busiest month against Fun Stats, new places against earlier years, the monthly photo pick, empty and invalid years
   - `marco`: disconnecting cancels the Ollama request
   - `media`: uploads in pieces (resume, repeats, cleanup, paired devices), HEIC and video conversion, failed conversions, picking conversions back up after a restart. The video part needs `ffmpeg` and checks the refusal instead when it isn't installed
+  - `shares`: who can make links, what a visitor can see, hidden start and end, metadata removed from photos and videos, expiry and revoking
   - `export`: NDJSON, GPX, GeoJSON, `/database`, `migrate:export`
   - `perf`: latency and event-loop blocking budgets with 300k points (`PERF_JOURNEYS`, `PERF_POINTS` to scale up)
 - CI runs both against a PostgreSQL service container, plus `npm audit --omit=dev --audit-level=high` for the server and client

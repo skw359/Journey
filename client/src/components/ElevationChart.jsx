@@ -46,14 +46,14 @@ export default function ElevationChart({ route, onPointClick }) {
         if (elements?.length > 0) onPointClick?.(elements[0].index, route);
       },
       onHover: (event, chartElement) => {
-        event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+        event.native.target.style.cursor = onPointClick && chartElement[0] ? 'pointer' : 'default';
       },
       plugins: {
         legend: { display: false },
         tooltip: {
           callbacks: {
             label: (ctx) => `${Math.round(ctx.parsed.y)} ${elevationUnit}`,
-            footer: () => 'Click to delete this point',
+            footer: () => (onPointClick ? 'Click to delete this point' : ''),
           },
         },
         zoom: {

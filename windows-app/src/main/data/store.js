@@ -27,7 +27,7 @@ function pickIndicesRound(total, max) {
     return result;
 }
 
-/** Server (journeys.js): `sampleIndices(total, max)` — same shape but Math.floor. */
+/** Server (utils/sampleRoute.js): `sampleIndices(total, max)` — same shape but Math.floor. */
 function sampleIndicesFloor(total, max) {
     if (max <= 0 || total <= max) {
         return Array.from({ length: total }, (_, i) => i);

@@ -36,7 +36,7 @@ const GROUPS = [
     sections: [
       { id: 'account', label: 'Account', icon: CircleUser, description: 'Your profile, password and sign-in.', Component: AccountSection },
       { id: 'appearance', label: 'Appearance', icon: Palette, description: 'Theme, maps and units.', Component: AppearanceSection },
-      { id: 'journeys', label: 'Journeys', icon: Route, description: 'How journeys are named, new and old.', Component: JourneysSection },
+      { id: 'journeys', label: 'Journeys', icon: Route, description: 'How journeys are named, and the links you have shared.', Component: JourneysSection },
       { id: 'devices', label: 'Devices', icon: Smartphone, description: 'Pair your iPhone and manage paired devices.', Component: DevicesSection },
       { id: 'data', label: 'Data & storage', icon: HardDrive, description: 'Usage, where photos live, and exporting your journeys.', Component: DataSection },
     ],

@@ -102,6 +102,13 @@ function createApp({ sessionSecret }) {
 
     app.use(express.json());
 
+    // Shared journeys need no account, so visits stay out of the session store.
+    app.use(['/shared', '/api/shared'], (req, res, next) => {
+        res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+        next();
+    });
+    app.use('/api/shared', require('./routes/shared'));
+
     app.use(session({
         store: throttleTouch(new PgSession({
             pool: { query: (...args) => pool.query(...args) },
@@ -158,6 +165,8 @@ function createApp({ sessionSecret }) {
 
     // Session or pairing token; the router itself marks which routes are web-only.
     app.use('/api/routes', requireAuth, require('./routes/journeys'));
+
+    app.use('/api/shares', requireSession, require('./routes/shares'));
 
     app.use('/api/flights', requireSession, require('./routes/flights'));
 

@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { isVideo } from '../utils/media';
+import { hasPoster, imageUrl, isVideo, videoUrl } from '../utils/media';
 import './PhotoViewer.css';
 
 export default function PhotoViewer({ photos, currentIndex, open, onClose, onNavigate, renderCaption }) {
@@ -56,8 +56,8 @@ export default function PhotoViewer({ photos, currentIndex, open, onClose, onNav
           open && (
             <video
               key={photo.id}
-              src={`/photos/${photo.filename}`}
-              poster={photo.posterFilename ? `/photos/${photo.posterFilename}` : undefined}
+              src={videoUrl(photo)}
+              poster={hasPoster(photo) ? imageUrl(photo) : undefined}
               style={videoStyle}
               controls
               autoPlay
@@ -66,7 +66,7 @@ export default function PhotoViewer({ photos, currentIndex, open, onClose, onNav
             />
           )
         ) : (
-          <img src={`/photos/${photo.filename}`} alt={photo.originalName} />
+          <img src={imageUrl(photo)} alt={photo.originalName || ''} />
         )}
         {currentIndex < photos.length - 1 && (
           <button className="photo-nav-btn next" onClick={() => onNavigate(currentIndex + 1)}>

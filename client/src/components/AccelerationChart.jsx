@@ -55,14 +55,14 @@ export default function AccelerationChart({ route, onPointClick }) {
         if (elements?.length > 0) onPointClick?.(elements[0].index + 1, route);
       },
       onHover: (event, chartElement) => {
-        event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+        event.native.target.style.cursor = onPointClick && chartElement[0] ? 'pointer' : 'default';
       },
       plugins: {
         legend: { display: false },
         tooltip: {
           callbacks: {
             label: (ctx) => `${ctx.parsed.y.toFixed(2)} ${accelerationUnit}`,
-            footer: () => 'Click to delete this point',
+            footer: () => (onPointClick ? 'Click to delete this point' : ''),
           },
         },
         zoom: {

@@ -13,6 +13,7 @@ import JourneyTopOverlay from '../components/JourneyTopOverlay';
 import JourneyStage from '../components/JourneyStage';
 import JourneyDetails from '../components/JourneyDetails';
 import FlightImportModal from '../components/FlightImportModal';
+import ShareModal from '../components/ShareModal';
 import DateSearchChip from '../components/DateSearchChip';
 import { fetchRoutes, fetchRouteDetail, fetchRouteMedia, deleteRoute, renameRoute, resetRouteName, updateTravelMode as apiUpdateTravelMode, uploadPhotos as apiUploadPhotos, deletePhoto as apiDeletePhoto, deleteDataPoint, combineJourneys, undoCombine } from '../api/journeys';
 import { createLruCache, ROUTE_CACHE_LIMITS } from '../utils/lruCache';
@@ -78,6 +79,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const [combineNameValue, setCombineNameValue] = useState('');
   const [lastCombinedId, setLastCombinedId] = useState(null);
   const [flightImportOpen, setFlightImportOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   const loaderRef = useRef(null);
   const listRef = useRef(null);
@@ -744,6 +746,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
                     onToggleTravelModeDropdown={(e) => { e?.stopPropagation?.(); setTravelModeDropdownOpen(prev => !prev); }}
                     onUpdateTravelMode={handleUpdateTravelMode}
                     onRename={() => { setRenameValue(currentRoute.name); setRenameModalOpen(true); }}
+                    onShare={() => setShareModalOpen(true)}
                     onCombine={() => setCombineMode(true)}
                     onDelete={() => setDeleteModalOpen(true)}
                     onUndoCombine={handleUndoCombine}
@@ -925,6 +928,12 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
           </button>
         </div>
       </Modal>
+
+      <ShareModal
+        route={currentRoute}
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+      />
 
       <FlightImportModal
         open={flightImportOpen}

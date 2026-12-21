@@ -100,6 +100,8 @@ export default function RouteMap({
   fullscreen,
   measureActive = false,
   onMeasureActiveChange,
+  // Off for visitors without an account: building names and soundings need one.
+  allowLookups = true,
 }) {
   const { mapTheme: theme } = useTheme();
   const {
@@ -492,7 +494,7 @@ export default function RouteMap({
     // their clicks. 'singleclick', not 'click', so double-click zoom does not
     // also fire a geocoder lookup.
     const onSingleClick = (evt) => {
-      if (measureActiveRef.current) return;
+      if (!allowLookups || measureActiveRef.current) return;
       let hitOwnFeature = false;
       map.forEachFeatureAtPixel(evt.pixel, (feature) => {
         if (feature.get('tooltipHtml') || typeof feature.get('hoverIdx') === 'number') {
@@ -589,7 +591,7 @@ export default function RouteMap({
       map.setTarget(null);
       mapInstanceRef.current = null;
     };
-  }, [emitViewportChange, renderRouteLayers, theme]);
+  }, [allowLookups, emitViewportChange, renderRouteLayers, theme]);
 
   useEffect(() => {
     const currentRoute = routeRef.current;
@@ -817,6 +819,7 @@ export default function RouteMap({
           hasSpeedData={hasSpeedData}
           heatmapEnabled={heatmapEnabled}
           onToggleHeatmap={() => setHeatmapEnabled(prev => !prev)}
+          allowSounding={allowLookups}
         />
       )}
     </div>

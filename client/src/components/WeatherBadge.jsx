@@ -53,15 +53,16 @@ function formatReading(value, unit = '') {
   return value == null ? 'N/A' : `${value}${unit}`;
 }
 
-export default function WeatherBadge({ weather, startTime, lat, lon, overlay, routeId, hasSpeedData, heatmapEnabled, onToggleHeatmap }) {
+export default function WeatherBadge({ weather, startTime, lat, lon, overlay, routeId, hasSpeedData, heatmapEnabled, onToggleHeatmap, allowSounding = true }) {
   const { convertTemperature, convertSpeed, temperatureUnit, speedUnit } = useUnits();
   const [soundingOpen, setSoundingOpen] = useState(false);
   const [soundingData, setSoundingData] = useState(null);
   const [soundingLoading, setSoundingLoading] = useState(false);
   const [soundingError, setSoundingError] = useState(null);
-  const [soundingEnabled, setSoundingEnabled] = useState(
+  const [soundingSetting, setSoundingSetting] = useState(
     () => localStorage.getItem(WEATHER_SOUNDING_STORAGE_KEY) !== 'false'
   );
+  const soundingEnabled = allowSounding && soundingSetting;
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -71,19 +72,20 @@ export default function WeatherBadge({ weather, startTime, lat, lon, overlay, ro
   }, [lat, lon, startTime]);
 
   useEffect(() => {
+    if (!allowSounding) return undefined;
     let cancelled = false;
 
     getWeatherConfig().then(config => {
       if (cancelled) return;
       const nextSoundingEnabled = config.weather_sounding_enabled !== 'false';
-      setSoundingEnabled(nextSoundingEnabled);
+      setSoundingSetting(nextSoundingEnabled);
       localStorage.setItem(WEATHER_SOUNDING_STORAGE_KEY, String(nextSoundingEnabled));
     }).catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [allowSounding]);
 
   useEffect(() => {
     if (!soundingEnabled) {

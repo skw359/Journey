@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const { FFMPEG_PATH } = require('../config');
+const { run } = require('./video');
 const log = require('./logger').scope('thumbs');
 
 // sharp is optional: without it, thumbnail requests get the full-size photo.
@@ -22,6 +24,8 @@ const THUMB_SIZES = {
     gallery: { resize: { width: 720 }, quality: 72, suffix: '' },
     // Atlas photo pins
     pin: { resize: { width: 160, height: 160, fit: 'outside' }, quality: 70, suffix: '-160' },
+    // Full view on a shared page, in place of the original and its metadata
+    share: { resize: { width: 2048, height: 2048, fit: 'inside' }, quality: 82, suffix: '-share' },
 };
 const THUMB_DIRNAME = 'thumbs';
 // sharp can't read HEIC; those uploads get thumbnails once converted to JPEG.
@@ -37,6 +41,41 @@ function thumbPathFor(photoPath, size) {
     return path.join(path.dirname(photoPath), THUMB_DIRNAME, name);
 }
 
+function shareVideoPathFor(videoPath) {
+    return path.join(path.dirname(videoPath), THUMB_DIRNAME, `${path.parse(videoPath).name}-share.mp4`);
+}
+
+function makeOnce(outPath, make) {
+    if (fs.existsSync(outPath)) return outPath;
+    if (inFlight.has(outPath)) return inFlight.get(outPath);
+
+    const job = (async () => {
+        await fs.promises.mkdir(path.dirname(outPath), { recursive: true });
+        // Written aside and renamed into place, so a half-written file is never served
+        const tmpPath = `${outPath}.${process.pid}.tmp`;
+        try {
+            await make(tmpPath);
+            await fs.promises.rename(tmpPath, outPath);
+        } catch (err) {
+            await fs.promises.rm(tmpPath, { force: true });
+            throw err;
+        }
+        return outPath;
+    })().finally(() => inFlight.delete(outPath));
+
+    inFlight.set(outPath, job);
+    return job;
+}
+
+// A copy without metadata: iPhone videos carry the position they were filmed at.
+async function getShareVideo(videoPath) {
+    return makeOnce(shareVideoPathFor(videoPath), (tmpPath) => run(FFMPEG_PATH, [
+        '-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-i', videoPath,
+        '-map', '0:v', '-map', '0:a?', '-c', 'copy', '-map_metadata', '-1', '-map_metadata:s', '-1', '-map_chapters', '-1',
+        '-movflags', '+faststart', '-f', 'mp4', tmpPath,
+    ]));
+}
+
 /**
  * Path to a reduced JPEG of the photo at `photoPath` in one of THUMB_SIZES,
  * made on first request and kept on disk after that. Resolves to null when
@@ -45,36 +84,17 @@ function thumbPathFor(photoPath, size) {
 async function getThumbnail(photoPath, size) {
     if (!sharp || UNREADABLE.test(photoPath)) return null;
     const { resize, quality } = THUMB_SIZES[size];
-    const thumbPath = thumbPathFor(photoPath, size);
-    if (fs.existsSync(thumbPath)) return thumbPath;
-    if (inFlight.has(thumbPath)) return inFlight.get(thumbPath);
-
-    const job = (async () => {
-        await fs.promises.mkdir(path.dirname(thumbPath), { recursive: true });
-        // Written aside and renamed into place, so a half-written file is never served
-        const tmpPath = `${thumbPath}.${process.pid}.tmp`;
-        try {
-            await sharp(photoPath)
-                .rotate() // apply the EXIF orientation before metadata is dropped
-                .resize({ ...resize, withoutEnlargement: true })
-                .jpeg({ quality, mozjpeg: true })
-                .toFile(tmpPath);
-            await fs.promises.rename(tmpPath, thumbPath);
-        } catch (err) {
-            await fs.promises.rm(tmpPath, { force: true });
-            throw err;
-        }
-        return thumbPath;
-    })().finally(() => inFlight.delete(thumbPath));
-
-    inFlight.set(thumbPath, job);
-    return job;
+    return makeOnce(thumbPathFor(photoPath, size), (tmpPath) => sharp(photoPath)
+        .rotate() // apply the EXIF orientation before metadata is dropped
+        .resize({ ...resize, withoutEnlargement: true })
+        .jpeg({ quality, mozjpeg: true })
+        .toFile(tmpPath));
 }
 
 function deleteThumbnail(photoPath) {
     if (!photoPath) return;
-    for (const size of Object.keys(THUMB_SIZES)) {
-        const thumbPath = thumbPathFor(photoPath, size);
+    const sizes = Object.keys(THUMB_SIZES);
+    for (const thumbPath of [...sizes.map((size) => thumbPathFor(photoPath, size)), shareVideoPathFor(photoPath)]) {
         try {
             if (fs.existsSync(thumbPath)) fs.unlinkSync(thumbPath);
         } catch (err) {
@@ -83,4 +103,4 @@ function deleteThumbnail(photoPath) {
     }
 }
 
-module.exports = { getThumbnail, deleteThumbnail };
+module.exports = { getThumbnail, getShareVideo, deleteThumbnail };
