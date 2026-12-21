@@ -166,7 +166,7 @@ function createApp({ sessionSecret }) {
     // Session or pairing token; the router itself marks which routes are web-only.
     app.use('/api/routes', requireAuth, require('./routes/journeys'));
 
-    app.use('/api/shares', requireSession, require('./routes/shares'));
+    app.use('/api/shares', requireAuth, require('./routes/shares'));
 
     app.use('/api/flights', requireSession, require('./routes/flights'));
 

@@ -79,13 +79,10 @@ test('share links', { skip: h.skipReason() }, async (t) => {
         assert.ok(furthest > 200);
     });
 
-    await t.test('only the signed-in owner can create, list and turn off links', async () => {
+    await t.test('only the owner can create, list and turn off links, on the web or a paired phone', async () => {
         assert.equal((await visitor.post('/api/shares', { json: { routeId } })).status, 401);
         assert.equal((await visitor.get('/api/shares')).status, 401);
         assert.equal((await other.post('/api/shares', { json: { routeId } })).status, 404);
-
-        const { data: pairing } = await owner.post('/api/pairing/tokens', { json: {} });
-        assert.equal((await h.agent(origin, { bearer: pairing.token }).post('/api/shares', { json: { routeId } })).status, 401);
 
         const link = await share();
         assert.deepEqual((await other.get('/api/shares')).data, []);
@@ -96,6 +93,23 @@ test('share links', { skip: h.skipReason() }, async (t) => {
         assert.equal((await visitor.get(link.api)).status, 200);
         assert.equal((await owner.delete(`/api/shares/${link.id}`)).status, 200);
         assert.equal((await visitor.get(link.api)).status, 404);
+
+        const pair = async (user) => {
+            const { data } = await user.post('/api/pairing/tokens', { json: {} });
+            return h.agent(origin, { bearer: data.token });
+        };
+        const phone = await pair(owner);
+        const otherPhone = await pair(other);
+        const made = await phone.post('/api/shares', { json: { routeId } });
+        assert.equal(made.status, 201, made.text);
+        const api = `/api/shared/${made.data.url.split('/shared/')[1]}`;
+        assert.deepEqual((await phone.get(`/api/shares?routeId=${routeId}`)).data.map((s) => s.id), [made.data.id]);
+        assert.equal((await otherPhone.post('/api/shares', { json: { routeId } })).status, 404);
+        assert.deepEqual((await otherPhone.get('/api/shares')).data, []);
+        assert.equal((await otherPhone.delete(`/api/shares/${made.data.id}`)).status, 404);
+        assert.equal((await visitor.get(api)).status, 200);
+        assert.equal((await phone.delete(`/api/shares/${made.data.id}`)).status, 200);
+        assert.equal((await visitor.get(api)).status, 404);
     });
 
     await t.test('rejects bad options', async () => {

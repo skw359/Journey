@@ -18,6 +18,7 @@ struct JourneyDetailScreen: View {
     @State private var newName = ""
     @State private var showFullscreenMap = false
     @State private var showRouteCard = false
+    @State private var showShareSheet = false
     @State private var showPhotoPicker = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var photoPickerJourneyID: String?
@@ -118,6 +119,7 @@ struct JourneyDetailScreen: View {
                         newName = selectedDetail?.name ?? journeys[safe: selectedIndex]?.displayName ?? ""
                         showRenameAlert = true
                     },
+                    onShare: { showShareSheet = true },
                     onAddPhotos: { addPhotos(to: selectedID) },
                     onOpenMap: { openFullscreenMap() },
                     onOpenRouteCard: { showRouteCard = true }
@@ -160,6 +162,11 @@ struct JourneyDetailScreen: View {
         .fullScreenCover(isPresented: $showRouteCard) {
             if let detail = selectedDetail {
                 RouteCardView(detail: detail)
+            }
+        }
+        .sheet(isPresented: $showShareSheet) {
+            if let detail = selectedDetail {
+                ShareJourneySheet(detail: detail)
             }
         }
         .photosPicker(
@@ -520,6 +527,7 @@ private struct JourneyStoryChrome: View {
     let uploadingLabel: String?
     let onClose: () -> Void
     let onRename: () -> Void
+    let onShare: () -> Void
     let onAddPhotos: () -> Void
     let onOpenMap: () -> Void
     let onOpenRouteCard: () -> Void
@@ -556,6 +564,12 @@ private struct JourneyStoryChrome: View {
                     }
 
                     Spacer()
+
+                    Button(action: onShare) {
+                        chromeIcon("square.and.arrow.up")
+                    }
+                    .disabled(!hasRoute)
+                    .accessibilityLabel("Share journey")
 
                     Menu {
                         Button("Rename", systemImage: "pencil", action: onRename)

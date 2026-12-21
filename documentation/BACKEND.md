@@ -85,7 +85,7 @@ Session or bearer auth:
 
 - `requireAuth` accepts either a valid session cookie or `Authorization: Bearer <pairing_token>`
 - pairing tokens are stored as SHA-256 hashes and returned only when created (the pairing QR code). A new token must be used within 15 minutes; a token unused for `PAIRING_TOKEN_IDLE_DAYS` stops working
-- with a pairing token, `/api/routes/*` allows only listing, viewing, renaming, setting the travel mode and moving a journey to Recently Deleted; photo and chunked-upload routes and `/upload` are allowed. Trash management, combining, point edits, backfills, exports, settings and Marco need a web session. Every other route in `routes/journeys.js` takes `webOnly`, and a test fails if a new one is added without deciding
+- with a pairing token, `/api/routes/*` allows only listing, viewing, renaming, setting the travel mode and moving a journey to Recently Deleted; photo and chunked-upload routes, `/upload` and share links (`/api/shares`) are allowed. Trash management, combining, point edits, backfills, exports, settings and Marco need a web session. Every other route in `routes/journeys.js` takes `webOnly`, and a test fails if a new one is added without deciding
 - a pairing code counts as scanned on its first request with the token, including `GET /ping` (the iOS app's first request after scanning), so the pairing page can show it as paired
 
 ## Storage Layout
@@ -265,13 +265,13 @@ Undo-combine keeps changes made after combining: photos added later go to the ea
 
 ## Share links
 
-A link (`/shared/<token>`) shows one journey, read-only, to anyone who has it. Owners manage links under `/api/shares` (session only); visitors read `/api/shared` without a session.
+A link (`/shared/<token>`) shows one journey, read-only, to anyone who has it. Owners manage links under `/api/shares`, from the web or a paired iPhone; visitors read `/api/shared` without a session.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| `GET` | `/api/shares` | session | Working links with their `url`; `?routeId=` for one journey |
-| `POST` | `/api/shares` | session | `{ routeId, expiresInDays?, hideMeters?, includePhotos? }`. `expiresInDays` 1–365 (default 7) or `null` for no expiry; `hideMeters` 0, 400 (default), 800 or 1600; `409` if too little of the route would be left |
-| `DELETE` | `/api/shares/:id` | session | Turn a link off |
+| `GET` | `/api/shares` | session or token | Working links with their `url`; `?routeId=` for one journey |
+| `POST` | `/api/shares` | session or token | `{ routeId, expiresInDays?, hideMeters?, includePhotos? }`. `expiresInDays` 1–365 (default 7) or `null` for no expiry; `hideMeters` 0, 400 (default), 800 or 1600; `409` if too little of the route would be left |
+| `DELETE` | `/api/shares/:id` | session or token | Turn a link off |
 | `GET` | `/api/shared/:token` | none | The journey as shared, at most 5,000 points, plus the owner's units |
 | `GET` | `/api/shared/:token/media/:photoId/:variant` | none | `thumb`, `image` or `video` |
 

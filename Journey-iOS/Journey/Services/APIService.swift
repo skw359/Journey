@@ -278,6 +278,42 @@ final class APIService: Sendable {
         }
     }
 
+    func fetchShares(journeyID: String) async throws -> [JourneyShare] {
+        let data = try await checkedData(for: authenticatedRequest(path: "/api/shares?routeId=\(journeyID)"))
+        do {
+            return try JSONDecoder().decode([JourneyShare].self, from: data)
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
+    func createShare(_ options: JourneyShareOptions) async throws -> JourneyShare {
+        var request = try authenticatedRequest(path: "/api/shares", method: "POST")
+        request.httpBody = try JSONEncoder().encode(options)
+        let data = try await checkedData(for: request)
+        do {
+            return try JSONDecoder().decode(JourneyShare.self, from: data)
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
+    func deleteShare(id: String) async throws {
+        _ = try await checkedData(for: authenticatedRequest(path: "/api/shares/\(id)", method: "DELETE"))
+    }
+
+    private func checkedData(for request: URLRequest) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(status) else {
+            if let message = try? JSONDecoder().decode(ErrorResponse.self, from: data).error {
+                throw APIError.serverError(status, message)
+            }
+            throw APIError.httpError(status)
+        }
+        return data
+    }
+
     nonisolated private static func writeUploadBody(_ files: [MediaUploadFile], boundary: String) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("upload-\(UUID().uuidString)")
         guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
