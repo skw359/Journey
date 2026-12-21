@@ -8,6 +8,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Journey saves your Year in Review image to your photo library when you choose Save Image.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Journey connects to your Journey server on your local network to upload your trips.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>

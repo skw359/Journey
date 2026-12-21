@@ -37,6 +37,8 @@ struct JourneysScreen: View {
     @State private var focus = JourneyFocus()
     @State private var needsReloadAfterDetail = false
     @State private var titleState = JourneysTitleState()
+    @State private var bannerYear: Int?
+    @State private var reviewYear: ReviewYear?
     @Namespace private var journeyTransition
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -128,6 +130,9 @@ struct JourneysScreen: View {
         .task {
             await refresh()
         }
+        .onChange(of: library.journeys, initial: true) { _, journeys in
+            bannerYear = YearReviewBanner.year(for: journeys)
+        }
         .onChange(of: journeyIDToOpen.wrappedValue) { _, id in
             guard id != nil else { return }
             Task { await openRequestedJourney() }
@@ -176,6 +181,9 @@ struct JourneysScreen: View {
                 .background {
                     FocusedCardScroller(focus: focus, scrollProxy: scrollProxy)
                 }
+                .fullScreenCover(item: $reviewYear) { item in
+                    YearReviewScreen(year: item.year)
+                }
             }
         }
     }
@@ -183,6 +191,9 @@ struct JourneysScreen: View {
     @ViewBuilder
     private func listContent(sections: [(String, [JourneySummary])], filter: Binding<JourneyFilter>) -> some View {
         LazyVStack(spacing: 14, pinnedViews: .sectionHeaders) {
+            yearReviewBanner
+                .padding(.horizontal, 16)
+
             FilterChips(selected: filter)
 
             if sections.isEmpty {
@@ -205,6 +216,9 @@ struct JourneysScreen: View {
     @ViewBuilder
     private func gridContent(sections: [(String, [JourneySummary])], filter: Binding<JourneyFilter>) -> some View {
         VStack(spacing: 14) {
+            yearReviewBanner
+                .padding(.horizontal, Self.gridInset)
+
             FilterChips(selected: filter, horizontalPadding: Self.gridInset)
 
             if sections.isEmpty {
@@ -223,6 +237,15 @@ struct JourneysScreen: View {
                 }
             }
             .padding(.horizontal, Self.gridInset)
+        }
+    }
+
+    @ViewBuilder
+    private var yearReviewBanner: some View {
+        if !isSearchTab, query.isEmpty, let bannerYear {
+            YearReviewBanner(year: bannerYear) {
+                reviewYear = ReviewYear(year: bannerYear)
+            }
         }
     }
 
@@ -373,4 +396,9 @@ private struct JourneysTitle: View {
             .scaleEffect(1 - (1 - Self.compactScale) * state.compactProgress, anchor: .leading)
             .accessibilityAddTraits(.isHeader)
     }
+}
+
+private struct ReviewYear: Identifiable {
+    let year: Int
+    var id: Int { year }
 }

@@ -113,6 +113,27 @@ final class APIService: Sendable {
         }
     }
 
+    // nil lets the server pick the year.
+    func fetchYearReview(year: Int?) async throws -> YearReview {
+        // The server reads a bare '+' as a space.
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "+&=")
+        let zone = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: allowed) ?? "UTC"
+        var path = "/api/year-in-review?tz=\(zone)"
+        if let year { path += "&year=\(year)" }
+        var request = try authenticatedRequest(path: path)
+        request.timeoutInterval = 30
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw APIError.httpError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        do {
+            return try JSONDecoder().decode(YearReview.self, from: data)
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
     func fetchJourneyDetail(id: String, maxPoints: Int = 200) async throws -> JourneyDetail {
         let request = try authenticatedRequest(path: "/api/routes/\(id)?maxPoints=\(maxPoints)")
         let (data, response) = try await URLSession.shared.data(for: request)
