@@ -32,6 +32,7 @@ const {
     fmtJourneys, fmtMetric, fmtMetricDiff, prettyCivil, civilInZone, modeLabel,
 } = require('./format');
 const { todayInZone, rangeLabel, addDays } = require('./periods');
+const { collectPlaceNames } = require('../utils/placeSets');
 
 /**
  * Visibility filter matching GET /api/routes exactly: a journey Marco counts
@@ -610,26 +611,9 @@ async function fetchPlaceSets(ctx, { range, column, beforeCivil = null, withDate
         WHERE ${clauses.join(' AND ')}${withDates ? '\n        ORDER BY start_time ASC NULLS LAST' : ''}
     `, params);
 
-    // Case-insensitive set, first-seen casing preserved for display.
     // NULL column = location data not computed yet (journeys.js counts
     // cities_passed IS NOT NULL as "processed"); [] = processed, none found.
-    const seen = new Map();
-    const firstSeen = new Map();
-    let journeys = 0;
-    let missing = 0;
-    for (const row of rows) {
-        journeys++;
-        if (row.arr === null || row.arr === undefined) { missing++; continue; }
-        for (const name of row.arr) {
-            if (typeof name !== 'string' || !name.trim()) continue;
-            const key = name.trim().toLowerCase();
-            if (!seen.has(key)) {
-                seen.set(key, name.trim());
-                if (typeof row.civil === 'string') firstSeen.set(key, row.civil);
-            }
-        }
-    }
-    return { names: seen, firstSeen, journeys, missing };
+    return collectPlaceNames(rows, (row) => row.arr, (row) => row.civil);
 }
 
 async function new_places(args, periods, ctx) {

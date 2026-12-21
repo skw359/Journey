@@ -13,6 +13,7 @@ const loadPairClient = () => import('./pages/PairClient');
 const loadFunStats = () => import('./pages/FunStats');
 const loadRecentlyDeleted = () => import('./pages/RecentlyDeleted');
 const loadMarco = () => import('./pages/Marco');
+const loadYearInReview = () => import('./pages/YearInReview');
 
 const Dashboard = lazy(loadDashboard);
 const TopJourneys = lazy(loadTopJourneys);
@@ -23,6 +24,7 @@ const PairClient = lazy(loadPairClient);
 const FunStats = lazy(loadFunStats);
 const RecentlyDeleted = lazy(loadRecentlyDeleted);
 const Marco = lazy(loadMarco);
+const YearInReview = lazy(loadYearInReview);
 
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -30,9 +32,11 @@ const DataMigration = lazy(() => import('./pages/DataMigration'));
 
 const PAGE_TRANSITION_MS = 200;
 
-// Settings sections share one page, so moving between them skips the page transition.
+// Settings sections, and review years, share one page, so moving between them skips the page transition.
 function pageKeyFor(pathname) {
-  return pathname.startsWith('/settings/') ? '/settings' : pathname;
+  if (pathname.startsWith('/settings/')) return '/settings';
+  if (pathname === '/review' || pathname.startsWith('/review/')) return '/review';
+  return pathname;
 }
 
 function getPageKey(location) {
@@ -82,6 +86,8 @@ function preloadRoute(pathname) {
       return loadRecentlyDeleted();
     case '/marco':
       return loadMarco();
+    case '/review':
+      return loadYearInReview();
     default:
       return loadDashboard();
   }
@@ -229,6 +235,7 @@ export default function App() {
                 />
                 <Route path="/funstats" element={<FunStats />} />
                 <Route path="/marco" element={<Marco />} />
+                <Route path="/review/:year?" element={<YearInReview />} />
                 <Route path="/settings/:section?" element={<Settings />} />
                 <Route path="/pair" element={<PairClient />} />
                 <Route path="/api.html" element={<ApiDocs />} />

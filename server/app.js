@@ -168,6 +168,8 @@ function createApp({ sessionSecret }) {
     app.use('/api/export', requireSession, exportRoutes.router);
     app.get('/database', requireSession, exportRoutes.legacyDatabaseDump);
 
+    // The iOS app reads Year in Review with its pairing token.
+    app.get('/api/year-in-review', requireAuth, require('./routes/funstats').yearInReview);
     app.use('/api', requireSession, require('./routes/funstats'));
 
     app.use('/api', requireSession, require('./routes/maps'));

@@ -364,6 +364,7 @@ Mounted at `/api` and guarded by `requireSession`.
 | `GET` | `/api/alltime-map-data` | session | Route lines + summary stats, supports `maxPoints` and `bounds` |
 | `GET` | `/api/heatmap-grid` | session | Heatmap cells for a view: `zoom`, `bounds`, optional `start`/`end` (ISO or epoch ms) |
 | `GET` | `/api/fun-stats?tz=` | session | Fun Stats, cached until the account's journeys (or the date) change. Days, weekdays, hours, seasons and streaks are counted in the IANA zone `tz` (the web app sends the browser's), UTC without one. Elevation is in metres (`totalGainM`, `totalLossM`, `peakElevationM`) |
+| `GET` | `/api/year-in-review?year=&tz=` | session | One calendar year in zone `tz`, from Fun Stats' own calculations over that year's journeys: totals, longest day, months and the busiest by distance, modes, cities and 0.01° cells new against everything before 1 January (`hasHistoryBefore` false when there is nothing earlier), states, and one photo per month (from the month's longest journey with photos, the one taken nearest its midpoint). Without `year`, December reviews the current year and other months the last one. A year without journeys answers `{ empty: true, years }`. Cached like Fun Stats. Unlike the rest of this table it also accepts a pairing token (`requireAuth`, mounted in `app.js`), for the iOS app; Fun Stats stays web-only |
 
 All of these read `route_derived`/`heat_cells` rather than every recorded point:
 
@@ -489,6 +490,7 @@ Copying the files while the server is stopped (or right after the dump) keeps th
   - `weather`: the exact start point never reaches a third party; geocoder replies are served as JSON
   - `flights`: flight ids and numbers can't steer the FlightAware request; every route validates its input; names follow the importer's time zone
   - `funstats`: elevation in metres, days and hours in the viewer's time zone, flights as a travel mode
+  - `yearReview`: years cut in the viewer's zone, totals and busiest month against Fun Stats, new places against earlier years, the monthly photo pick, empty and invalid years
   - `marco`: disconnecting cancels the Ollama request
   - `media`: uploads in pieces (resume, repeats, cleanup, paired devices), HEIC and video conversion, failed conversions, picking conversions back up after a restart. The video part needs `ffmpeg` and checks the refusal instead when it isn't installed
   - `export`: NDJSON, GPX, GeoJSON, `/database`, `migrate:export`

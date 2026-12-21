@@ -7,6 +7,7 @@ import { Bar } from 'react-chartjs-2';
 import { Chart as ChartJS, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler, Legend, BarElement } from 'chart.js';
 import zoomPlugin from 'chartjs-plugin-zoom';
 import USStateMap from '../components/USStateMap';
+import YearReviewBanner from '../components/YearReviewBanner';
 import TemperatureChart, { TemperatureLegend } from '../components/TemperatureChart';
 import { useTemperatureSeries } from '../hooks/useTemperatureSeries';
 import Modal from '../components/Modal';
@@ -617,6 +618,7 @@ export default function FunStats() {
     <div id="main-app" className="settings-page">
       <main className="funstats-main">
         <div className="funstats-container">
+          <YearReviewBanner activityDays={data.activityHeatmap} />
 
           {/* Level & Spirit Animal header */}
           <section className="funstats-panel funstats-hero">

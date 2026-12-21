@@ -278,6 +278,8 @@ test('accounts, admin settings and tokens', { skip: h.skipReason() }, async (t) 
         assert.equal((await phone.post('/api/routes/combine', { json: { journeyIds: ['a', 'b'] } })).status, 403);
         assert.equal((await phone.get('/api/settings/units')).status, 401);
         assert.equal((await phone.get('/api/fun-stats')).status, 401);
+        assert.equal((await phone.get('/api/year-in-review')).status, 200, 'the app shows Year in Review');
+        assert.equal((await phone.get('/api/Year-In-Review/')).status, 200);
         assert.equal((await phone.post('/api/pairing/tokens', { json: {} })).status, 401);
 
         // Express matches paths case-insensitively and ignores a trailing slash, so the

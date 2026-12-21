@@ -60,6 +60,7 @@ Authenticated routes:
 - `/alltime` -> redirect to `/atlas`
 - `/settings` -> Settings
 - `/pair` -> Pair Client
+- `/review/:year?` -> Year in Review (linked from the Fun Stats banner)
 - `/api-docs` and `/api.html` -> API docs UI
 
 ## API Client Modules
@@ -142,6 +143,17 @@ Key features:
 - paired device list (created/last-used, or "waiting to be scanned")
 - new pairing code and revoke
 
+## `YearInReview` (`/review/:year?`)
+
+- one calendar year as a run of full-height scenes: distance, a city-to-city comparison, longest day, busiest month, top mode, new places and states, a photo per month, then a summary
+- numbers come from `GET /api/year-in-review`; `utils/yearReviewStory.js` turns them into the copy both the page and the export use, and leaves out any scene without data
+- comparisons are straight-line distances between city centres, computed from coordinates in `utils/distanceComparisons.js`
+- `utils/yearReviewExport.js` draws a 1080×1920 PNG on a canvas (totals, the month chart and up to four photos, never maps, places or journey names) and shares or downloads it
+- headlines rise in word by word and key numbers roll like an odometer (`components/ReviewMotion.jsx`)
+- the Earth scene (`components/EarthMoon.jsx`) draws a turning dotted globe from Natural Earth land outlines (`public/world-land-110m.json`, see its `.LICENSE.txt`), the Moon in orbit, and the year's distance traced as laps of the equator; it only animates while on screen
+- sound is off until switched on (button, or "Play with sound"); `utils/yearReviewSound.js` synthesizes an ambient loop and small effects with Web Audio, so there are no audio files, and remembers the choice
+- scenes reveal on scroll; under `prefers-reduced-motion` everything is shown in place and the globe stands still
+
 ## `ApiDocs` (`/api-docs`)
 
 - static interactive documentation UI for core journey/photo endpoints
@@ -193,7 +205,7 @@ Large route warning:
 
 ## Tests
 
-From `client/`: `npm test` runs the unit tests in `client/tests/` with Node's built-in runner (loading indicator, HTML escaping, the bounded cache, heatmap weights). `npm run lint` and `npm run build` run in CI too.
+From `client/`: `npm test` runs the unit tests in `client/tests/` with Node's built-in runner (loading indicator, HTML escaping, the bounded cache, heatmap weights, Year in Review distance comparisons and globe projection). `npm run lint` and `npm run build` run in CI too.
 
 ## Development
 

@@ -1,0 +1,78 @@
+.yrb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border-radius: 14px;
+  overflow: hidden;
+  text-decoration: none;
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(2, 216, 127, 0.55), transparent 60%),
+    radial-gradient(90% 120% at 100% 100%, rgba(0, 140, 255, 0.35), transparent 60%),
+    #07110c;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.yrb:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -18px rgba(2, 216, 127, 0.7);
+}
+
+.yrb:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+.yrb-year {
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.yrb-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.yrb-text strong {
+  font-size: 1.05rem;
+}
+
+.yrb-text span {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.yrb-arrow {
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.yrb:hover .yrb-arrow {
+  transform: translateX(4px);
+}
+
+@media (max-width: 480px) {
+  .yrb-year {
+    font-size: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yrb,
+  .yrb-arrow {
+    transition: none;
+  }
+
+  .yrb:hover,
+  .yrb:hover .yrb-arrow {
+    transform: none;
+  }
+}

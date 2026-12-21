@@ -6,6 +6,7 @@ const { MIN_ROUTE_MILES } = require('../config');
 const { visibleSql } = require('../utils/visibility');
 const { ensureDerived, FINE_LEVEL, COARSE_LEVEL } = require('../utils/journeyDerived');
 const funStatsCache = require('../utils/funStatsCache');
+const yearReview = require('../utils/yearReview');
 const { parseTimeZone, zoneParts, shiftDateKey, shiftMonthKey } = require('../utils/timeZone');
 const log = require('../utils/logger').scope('funstats');
 
@@ -308,7 +309,15 @@ router.get('/fun-stats', async (req, res) => {
     }
 });
 
-async function computeFunStats(db, now, timeZone) {
+// A journey with only a date text keeps that date as written.
+function routeCalendar(route, timeZone) {
+    const routeDate = getRouteTimelineDate(route);
+    const started = routeDate && routeDate === route.start_time ? zoneParts(routeDate, timeZone) : null;
+    const day = started || (routeDate ? zoneParts(routeDate, 'UTC') : null);
+    return { routeDate, started, day };
+}
+
+async function loadStatRoutes(db) {
     const { rows: rawRoutes } = await db.query(`
         SELECT r.id, r.name, r.date, r.distance, r.duration, r.top_speed, r.avg_speed,
                r.start_time, r.end_time, r.start_lat, r.start_lon,
@@ -324,9 +333,7 @@ async function computeFunStats(db, now, timeZone) {
         WHERE ${visibleSql('$1', 'r')}
         ORDER BY r.start_time ASC, r.id ASC
     `, [MIN_ROUTE_MILES, COARSE_LEVEL]);
-    const { rows: [fine] } = await db.query('SELECT COUNT(*)::int AS cells FROM heat_cells WHERE level = $1', [FINE_LEVEL]);
-
-    const routes = rawRoutes.slice().sort((a, b) => {
+    return rawRoutes.slice().sort((a, b) => {
         const aDate = getRouteTimelineDate(a);
         const bDate = getRouteTimelineDate(b);
 
@@ -335,6 +342,97 @@ async function computeFunStats(db, now, timeZone) {
         if (bDate) return 1;
         return 0;
     });
+}
+
+// Year in Review passes one year's routes; the exploration score is all-time only.
+// GET /api/year-in-review?year=&tz= — also open to paired devices (see app.js).
+async function yearInReview(req, res) {
+    try {
+        const timeZone = parseTimeZone(req.query.tz) || 'UTC';
+        await ensureDerived(req.userId);
+        const review = await withTenantClient(req.userId, async (db) => {
+            await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            try {
+                const now = new Date();
+                const today = zoneParts(now, timeZone);
+                const requested = yearReview.parseYear(req.query.year, today);
+                const { rows: [state] } = await db.query('SELECT data_version FROM tenant_state');
+                const key = `review|${state?.data_version}|${timeZone}|${today.dateKey}|${requested ?? ''}`;
+                const cached = funStatsCache.get(req.userId, key);
+                if (cached) return cached;
+                const computed = await computeYearReview(db, now, timeZone, today, requested);
+                funStatsCache.set(req.userId, key, computed);
+                return computed;
+            } finally {
+                await db.query('COMMIT').catch(() => {});
+            }
+        });
+        res.json(review);
+    } catch (err) {
+        log.error('GET /api/year-in-review error:', err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+}
+router.get('/year-in-review', yearInReview);
+
+async function computeYearReview(db, now, timeZone, today, requested) {
+    const routes = await loadStatRoutes(db);
+    const dated = [];
+    for (const route of routes) {
+        const { day } = routeCalendar(route, timeZone);
+        if (day) dated.push({ route, dateKey: day.dateKey });
+    }
+    const years = yearReview.yearsOf(dated.map((entry) => entry.dateKey));
+    const year = requested ?? yearReview.defaultYear(years, today);
+    const inYear = dated.filter((entry) => Number(entry.dateKey.slice(0, 4)) === year);
+    if (inYear.length === 0) return { empty: true, year, timeZone, years };
+    const before = dated.filter((entry) => Number(entry.dateKey.slice(0, 4)) < year).map((entry) => entry.route);
+
+    const stats = await computeFunStats(db, now, timeZone, inYear.map((entry) => entry.route));
+    const photos = await loadYearPhotos(db, year, timeZone);
+    return yearReview.buildYearReview({ year, today, timeZone, years, stats, inYear, before, photos });
+}
+
+async function loadYearPhotos(db, year, timeZone) {
+    // A day either side of the UTC year covers every zone.
+    const from = new Date(Date.UTC(year, 0, 1) - 86400000);
+    const to = new Date(Date.UTC(year + 1, 0, 1) + 86400000);
+    const { rows } = await db.query(`
+        SELECT p.id, p.filename, p.taken_at, r.id AS route_id, r.distance, r.start_time, r.end_time
+        FROM photos p
+        JOIN routes r ON r.id = p.route_id
+        WHERE ${visibleSql('$1', 'r')}
+          AND (p.status IS NULL OR p.status = 'ready')
+          AND p.filename IS NOT NULL
+          AND (p.mimetype IS NULL OR p.mimetype NOT LIKE 'video/%')
+          AND COALESCE(p.taken_at, r.start_time) >= $2 AND COALESCE(p.taken_at, r.start_time) < $3
+    `, [MIN_ROUTE_MILES, from, to]);
+    const photos = [];
+    for (const row of rows) {
+        const moment = row.taken_at || row.start_time;
+        const parts = zoneParts(moment, timeZone);
+        if (parts.year !== year) continue;
+        photos.push({
+            month: parts.monthKey,
+            id: row.id,
+            filename: row.filename,
+            takenAt: row.taken_at,
+            routeId: row.route_id,
+            routeDistance: Number(row.distance) || 0,
+            routeStart: row.start_time,
+            routeEnd: row.end_time,
+        });
+    }
+    return photos;
+}
+
+async function computeFunStats(db, now, timeZone, routes = null) {
+    let fineCells = null;
+    if (!routes) {
+        routes = await loadStatRoutes(db);
+        const { rows: [fine] } = await db.query('SELECT COUNT(*)::int AS cells FROM heat_cells WHERE level = $1', [FINE_LEVEL]);
+        fineCells = fine.cells;
+    }
 
     if (routes.length === 0) {
         return { empty: true };
@@ -416,11 +514,7 @@ async function computeFunStats(db, now, timeZone) {
 
     for (const route of routes) {
         const dist = Number(route.distance) || 0;
-        const routeDate = getRouteTimelineDate(route);
-        // Calendar fields in the viewer's zone. A journey with only a date text has no time
-        // of day to shift, so its date is taken as written.
-        const started = routeDate && routeDate === route.start_time ? zoneParts(routeDate, timeZone) : null;
-        const routeDay = started || (routeDate ? zoneParts(routeDate, 'UTC') : null);
+        const { routeDate, started, day: routeDay } = routeCalendar(route, timeZone);
         const routeDateStr = routeDay ? routeDay.dateKey : null;
         const routeMonthStr = routeDay ? routeDay.monthKey : null;
         totalDistance += dist;
@@ -693,7 +787,7 @@ async function computeFunStats(db, now, timeZone) {
     }
 
     // ── Derived stats ──
-    const explorationScore = totalPoints > 0 ? Math.min(100, (fine.cells / totalPoints) * 100) : 0;
+    const explorationScore = totalPoints > 0 && fineCells != null ? Math.min(100, (fineCells / totalPoints) * 100) : 0;
     const routeDiversity = routes.length > 0 ? (routePairs.size / routes.length) * 100 : 0;
     const avgSpeed = totalTimeMs > 0 ? totalDistance / (totalTimeMs / 3600000) : 0;
     const avgJourneyDistance = routes.length > 0 ? totalDistance / routes.length : 0;
@@ -1343,5 +1437,6 @@ async function computeFunStats(db, now, timeZone) {
 }
 
 module.exports = router;
+module.exports.yearInReview = yearInReview;
 module.exports.dbscan = dbscan;
 module.exports.maxDistanceToBox = maxDistanceToBox;
