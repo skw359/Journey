@@ -10,8 +10,6 @@ import USStateMap from '../components/USStateMap';
 import YearReviewBanner from '../components/YearReviewBanner';
 import TemperatureChart, { TemperatureLegend } from '../components/TemperatureChart';
 import { useTemperatureSeries } from '../hooks/useTemperatureSeries';
-import Modal from '../components/Modal';
-import { Check, RefreshCw } from 'lucide-react';
 import './Settings.css';
 import './FunStats.css';
 
@@ -21,6 +19,11 @@ ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip,
 const FUN_STATS_URL = `/api/fun-stats?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')}`;
 const TRAVEL_MODES = ['drive', 'scooter', 'foot', 'train', 'metro', 'flight'];
 const EVEREST_M = 8849;
+
+// Fixed decimals plus thousands separators; undefined when there's no value.
+function formatNumber(value, digits = 0) {
+  return value?.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 
 function formatHour(h) {
   if (h === 0) return '12 AM';
@@ -154,8 +157,8 @@ function formatDate(dateStr) {
 
 function formatSigned(value, digits = 1) {
   if (!Number.isFinite(value)) return '--';
-  if (value > 0) return `+${value.toFixed(digits)}`;
-  return value.toFixed(digits);
+  if (value > 0) return `+${formatNumber(value, digits)}`;
+  return formatNumber(value, digits);
 }
 
 function getAccentRgba(alpha = 1) {
@@ -215,85 +218,26 @@ function useGeoBackfill(kind, onFinished) {
 
   const start = useCallback(() => request(`backfill-${kind}`, 'POST'), [kind, request]);
   const stop = useCallback(() => request(`backfill-${kind}/stop`, 'POST'), [kind, request]);
-  const reindex = useCallback(async () => {
-    const r = await fetch(`/api/routes/reindex-${kind}`, { method: 'POST', credentials: 'include' });
-    if (!r.ok) throw new Error(`Couldn't start the reindex (${r.status}).`);
-    await start();
-  }, [kind, start]);
-
-  return { status, running, start, stop, reindex };
+  return { status, running, start, stop };
 }
 
 function GeoPanel({ kind, title, count, countLabel, backfill }) {
-  const { status, running, stop, reindex } = backfill;
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const indexed = status && !running && status.remaining === 0;
-
-  const openConfirm = () => { setError(null); setConfirmOpen(true); };
-  const closeConfirm = () => { if (!busy) setConfirmOpen(false); };
-  const confirmReindex = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await reindex();
-      setConfirmOpen(false);
-    } catch (e) {
-      setError(e.message || "Couldn't start the reindex.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { status, running, stop } = backfill;
 
   return (
     <section className="funstats-panel">
       <h2 className="funstats-panel-title">{title}</h2>
       {count > 0 && (
-        <div className="funstats-states-count">{count} <span>{countLabel}</span></div>
-      )}
-      {indexed && (
-        <div className="funstats-backfill-done">
-          <Check size={14} aria-hidden="true" />
-          All {status.total.toLocaleString()} journeys geocoded
-        </div>
+        <div className="funstats-states-count">{count.toLocaleString()} <span>{countLabel}</span></div>
       )}
       <GeoBackfillStatus kind={kind} backfill={backfill} />
-      {(indexed || (running && !status.job?.stopping)) && (
+      {running && !status.job?.stopping && (
         <div className="settings-btn-row">
-          {indexed && (
-            <button type="button" className="settings-btn settings-btn-secondary" onClick={openConfirm}>
-              Reindex {kind === 'cities' ? 'Cities' : 'Places'}
-            </button>
-          )}
-          {running && (
-            <button type="button" className="settings-btn settings-btn-secondary" onClick={stop}>
-              Stop
-            </button>
-          )}
-        </div>
-      )}
-
-      <Modal open={confirmOpen} onClose={closeConfirm}>
-        <div className="modal-header rename-header">
-          <RefreshCw size={24} />
-          <h3>Reindex {kind}?</h3>
-        </div>
-        <div className="modal-body">
-          <p>
-            This clears the {kind} saved for all {status?.total.toLocaleString()} journeys and geocodes them again
-            from scratch. It runs in the background and you can stop it at any time.
-          </p>
-          {error && <div className="funstats-modal-error">{error}</div>}
-        </div>
-        <div className="modal-buttons">
-          <button className="modal-btn modal-btn-cancel" onClick={closeConfirm} disabled={busy}>Cancel</button>
-          <button className={`modal-btn modal-btn-confirm${busy ? ' loading' : ''}`} onClick={confirmReindex} disabled={busy}>
-            <span className="btn-text">Reindex</span>
-            <span className="btn-loader" />
+          <button type="button" className="settings-btn settings-btn-secondary" onClick={stop}>
+            Stop
           </button>
         </div>
-      </Modal>
+      )}
     </section>
   );
 }
@@ -395,7 +339,7 @@ function ComfortChart({ timeline, unit }) {
                 onPointerEnter={() => setActiveIdx(i)}
                 onClick={() => setActiveIdx(i)}
                 role="img"
-                aria-label={`${range(b)}: ${b.count} journeys`}
+                aria-label={`${range(b)}: ${b.count.toLocaleString()} journeys`}
               >
                 {b.count > 0 && (
                   <div className="funstats-dist-bar" style={{ height: `${(b.count / top) * 100}%` }} />
@@ -661,7 +605,7 @@ export default function FunStats() {
             <div className="funstats-profile-grid">
               <div className="funstats-profile-item">
                 <span className="funstats-profile-label">Total Distance</span>
-                <span className="funstats-profile-value">{cd(data.totalDistance)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></span>
+                <span className="funstats-profile-value">{formatNumber(cd(data.totalDistance), 1) ?? '--'}<span className="unit">{distanceUnit}</span></span>
               </div>
               <div className="funstats-profile-item">
                 <span className="funstats-profile-label">Total Journeys</span>
@@ -673,19 +617,19 @@ export default function FunStats() {
               </div>
               <div className="funstats-profile-item">
                 <span className="funstats-profile-label">Avg Speed</span>
-                <span className="funstats-profile-value">{cs(data.avgSpeed)?.toFixed(1) ?? '--'}<span className="unit">{speedUnit}</span></span>
+                <span className="funstats-profile-value">{formatNumber(cs(data.avgSpeed), 1) ?? '--'}<span className="unit">{speedUnit}</span></span>
               </div>
               <div className="funstats-profile-item">
                 <span className="funstats-profile-label">Top Speed</span>
-                <span className="funstats-profile-value">{cs(data.topSpeed)?.toFixed(0) ?? '--'}<span className="unit">{speedUnit}</span></span>
+                <span className="funstats-profile-value">{formatNumber(cs(data.topSpeed), 0) ?? '--'}<span className="unit">{speedUnit}</span></span>
               </div>
               <div className="funstats-profile-item">
                 <span className="funstats-profile-label">Avg Journey</span>
-                <span className="funstats-profile-value">{cd(data.avgJourneyDistanceMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></span>
+                <span className="funstats-profile-value">{formatNumber(cd(data.avgJourneyDistanceMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></span>
               </div>
               <div className="funstats-profile-item">
                 <span className="funstats-profile-label">Per Week</span>
-                <span className="funstats-profile-value">{data.journeysPerWeek.toFixed(1)}<span className="unit">journeys</span></span>
+                <span className="funstats-profile-value">{formatNumber(data.journeysPerWeek, 1)}<span className="unit">journeys</span></span>
               </div>
             </div>
           </section>
@@ -695,7 +639,7 @@ export default function FunStats() {
             <div className="funstats-stat-grid">
               <div className="funstats-stat-card">
                 <h4>Around the Earth</h4>
-                <div className="value">{data.funComparisons.earthLaps >= 1 ? `${data.funComparisons.earthLaps.toFixed(1)}x` : `${(data.funComparisons.earthLaps * 100).toFixed(1)}%`}</div>
+                <div className="value">{data.funComparisons.earthLaps >= 1 ? `${formatNumber(data.funComparisons.earthLaps, 1)}x` : `${(data.funComparisons.earthLaps * 100).toFixed(1)}%`}</div>
                 <div className="sub">of Earth's circumference</div>
               </div>
               <div className="funstats-stat-card">
@@ -745,14 +689,14 @@ export default function FunStats() {
               {data.yoyComparison && (
                 <div className="funstats-yoy">
                   {data.yoyComparison.changePercent >= 0
-                    ? <span className="funstats-yoy-up">+{data.yoyComparison.changePercent}% vs last year</span>
+                    ? <span className="funstats-yoy-up">+{data.yoyComparison.changePercent.toLocaleString()}% vs last year</span>
                     : <span className="funstats-yoy-down">{data.yoyComparison.changePercent}% vs last year</span>
                   }
                 </div>
               )}
               {data.monthlyChallenge && (
                 <div className="funstats-challenge">
-                  <span className="funstats-challenge-label">Monthly challenge: beat last month's {cd(data.monthlyChallenge.targetMiles)?.toFixed(0)} {distanceUnit}</span>
+                  <span className="funstats-challenge-label">Monthly challenge: beat last month's {formatNumber(cd(data.monthlyChallenge.targetMiles))} {distanceUnit}</span>
                   <div className="funstats-challenge-bar-wrap">
                     <div className="funstats-challenge-bar" style={{ width: `${data.monthlyChallenge.percent}%` }} />
                   </div>
@@ -788,7 +732,7 @@ export default function FunStats() {
               <TemperatureLegend series={tempSeries} />
               <div className="funstats-temp-chart-hint">
                 {tempSeries.hiddenCount === 1 && `One earlier journey (${formatMonth(tempSeries.hiddenUntil)}) is in the larger view. `}
-                {tempSeries.hiddenCount > 1 && `${tempSeries.hiddenCount} earlier journeys (up to ${formatMonth(tempSeries.hiddenUntil)}) are in the larger view. `}
+                {tempSeries.hiddenCount > 1 && `${tempSeries.hiddenCount.toLocaleString()} earlier journeys (up to ${formatMonth(tempSeries.hiddenUntil)}) are in the larger view. `}
                 Tap or click the graph for a larger view.
               </div>
             </section>
@@ -798,7 +742,7 @@ export default function FunStats() {
             <section className="funstats-panel">
               <h2 className="funstats-panel-title">Weather</h2>
               <div className="funstats-weather-summary">
-                {data.weather.journeysWithWeather} of {data.totalRoutes} journeys have weather data
+                {data.weather.journeysWithWeather.toLocaleString()} of {data.totalRoutes.toLocaleString()} journeys have weather data
               </div>
               <div className="funstats-stat-grid">
                 <div className="funstats-stat-card">
@@ -862,7 +806,7 @@ export default function FunStats() {
                         style={{ width: `${(c.count / data.weather.conditions[0].count) * 100}%` }}
                       />
                     </div>
-                    <span className="funstats-condition-count">{c.count}</span>
+                    <span className="funstats-condition-count">{c.count.toLocaleString()}</span>
                   </div>
                 ))}
               </div>
@@ -905,12 +849,12 @@ export default function FunStats() {
               </div>
               <div className="funstats-stat-card">
                 <h4>Coverage Radius</h4>
-                <div className="value">{cd(data.coverageRadiusMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                <div className="value">{formatNumber(cd(data.coverageRadiusMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                 <div className="sub">Max range from home</div>
               </div>
               <div className="funstats-stat-card">
                 <h4>Furthest Point</h4>
-                <div className="value">{cd(data.furthestPointMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                <div className="value">{formatNumber(cd(data.furthestPointMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                 {data.furthestPointCoord && <div className="sub">{geoCity(data.furthestPointCoord[0], data.furthestPointCoord[1]) || `${data.furthestPointCoord[0].toFixed(4)}, ${data.furthestPointCoord[1].toFixed(4)}`}</div>}
               </div>
               <div className="funstats-stat-card">
@@ -922,13 +866,13 @@ export default function FunStats() {
                 <div className="funstats-stat-card">
                   <h4>Favorite Direction</h4>
                   <div className="value">{data.favoriteDirection.direction}</div>
-                  <div className="sub">{data.favoriteDirection.count} journeys headed this way</div>
+                  <div className="sub">{data.favoriteDirection.count.toLocaleString()} journeys headed this way</div>
                 </div>
               )}
               {data.newTerritory && data.newTerritory.newCellsThisMonth > 0 && (
                 <div className="funstats-stat-card">
                   <h4>New Territory</h4>
-                  <div className="value">{data.newTerritory.newCellsThisMonth}</div>
+                  <div className="value">{data.newTerritory.newCellsThisMonth.toLocaleString()}</div>
                   <div className="sub">New locations this month</div>
                 </div>
               )}
@@ -982,7 +926,7 @@ export default function FunStats() {
                       legend: { display: false },
                       tooltip: {
                         callbacks: {
-                          label: (ctx) => `${ctx.parsed.y} ${speedUnit}`,
+                          label: (ctx) => `${ctx.parsed.y.toLocaleString()} ${speedUnit}`,
                         },
                       },
                     },
@@ -995,7 +939,7 @@ export default function FunStats() {
                         ticks: {
                           color: 'rgba(255,255,255,0.5)',
                           font: { size: 11 },
-                          callback: (v) => `${v} ${speedUnit}`,
+                          callback: (v) => `${v.toLocaleString()} ${speedUnit}`,
                         },
                         grid: { color: 'rgba(255,255,255,0.06)' },
                         beginAtZero: true,
@@ -1014,53 +958,53 @@ export default function FunStats() {
                 <div className="funstats-stat-card">
                   <h4>Time of Day</h4>
                   <div className="value">{data.timeOfDay[0].name}</div>
-                  <div className="sub">{data.timeOfDay.filter(t => t.count > 0).map(t => `${t.name}: ${t.count}`).join(', ')}</div>
+                  <div className="sub">{data.timeOfDay.filter(t => t.count > 0).map(t => `${t.name}: ${t.count.toLocaleString()}`).join(', ')}</div>
                 </div>
               )}
               <div className="funstats-stat-card">
                 <h4>Weekday vs Weekend</h4>
                 <div className="value">{data.weekendPercent}% weekend</div>
-                <div className="sub">{data.weekdayCount} weekday, {data.weekendCount} weekend</div>
+                <div className="sub">{data.weekdayCount.toLocaleString()} weekday, {data.weekendCount.toLocaleString()} weekend</div>
               </div>
               {data.peakDayOfWeek && (
                 <div className="funstats-stat-card">
                   <h4>Most Active Day</h4>
                   <div className="value">{data.peakDayOfWeek.day}</div>
-                  <div className="sub">{data.peakDayOfWeek.count} journeys</div>
+                  <div className="sub">{data.peakDayOfWeek.count.toLocaleString()} journeys</div>
                 </div>
               )}
               {data.peakHour && (
                 <div className="funstats-stat-card">
                   <h4>Peak Hour</h4>
                   <div className="value">{formatHour(data.peakHour.hour)}</div>
-                  <div className="sub">{data.peakHour.count} journeys</div>
+                  <div className="sub">{data.peakHour.count.toLocaleString()} journeys</div>
                 </div>
               )}
               {data.favoriteSeason?.count > 0 && (
                 <div className="funstats-stat-card">
                   <h4>Favorite Season</h4>
                   <div className="value">{seasonLabel(data.favoriteSeason.season)}</div>
-                  <div className="sub">{data.favoriteSeason.count} journeys, {cd(data.favoriteSeason.distanceMiles)?.toFixed(0) ?? '--'} {distanceUnit}</div>
+                  <div className="sub">{data.favoriteSeason.count.toLocaleString()} journeys, {formatNumber(cd(data.favoriteSeason.distanceMiles)) ?? '--'} {distanceUnit}</div>
                 </div>
               )}
               {data.longestStreak > 0 && (
                 <div className="funstats-stat-card">
                   <h4>Longest Streak</h4>
-                  <div className="value">{data.longestStreak} days</div>
+                  <div className="value">{data.longestStreak.toLocaleString()} days</div>
                   <div className="sub">{data.longestStreakStart && data.longestStreakEnd ? `${formatDate(data.longestStreakStart)} – ${formatDate(data.longestStreakEnd)}` : ''}</div>
                 </div>
               )}
               {data.currentStreak > 0 && (
                 <div className="funstats-stat-card">
                   <h4>Current Streak</h4>
-                  <div className="value">{data.currentStreak} days</div>
+                  <div className="value">{data.currentStreak.toLocaleString()} days</div>
                   <div className="sub">Keep it going!</div>
                 </div>
               )}
               {data.busiestDay && (
                 <div className="funstats-stat-card">
                   <h4>Busiest Day</h4>
-                  <div className="value">{data.busiestDay.count} journeys</div>
+                  <div className="value">{data.busiestDay.count.toLocaleString()} journeys</div>
                   <div className="sub">{formatDate(data.busiestDay.date)}</div>
                 </div>
               )}
@@ -1082,7 +1026,7 @@ export default function FunStats() {
                 <div className="funstats-stat-card">
                   <h4>Commute Window</h4>
                   <div className="value">{habitInsights.commuteWindow.percent}%</div>
-                  <div className="sub">{habitInsights.commuteWindow.count} weekday journeys in 6-9 AM or 4-7 PM</div>
+                  <div className="sub">{habitInsights.commuteWindow.count.toLocaleString()} weekday journeys in 6-9 AM or 4-7 PM</div>
                 </div>
               )}
               {habitInsights.routineExplorer && (
@@ -1105,13 +1049,13 @@ export default function FunStats() {
                 <div className="funstats-stat-card">
                   <h4>Burstiness Score</h4>
                   <div className="value">{habitInsights.burstiness.percent}%</div>
-                  <div className="sub">{habitInsights.burstiness.top10JourneyCount} journeys on your top 10 busiest days</div>
+                  <div className="sub">{habitInsights.burstiness.top10JourneyCount.toLocaleString()} journeys on your top 10 busiest days</div>
                 </div>
               )}
               {habitInsights.medianGapDays != null && (
                 <div className="funstats-stat-card">
                   <h4>Median Gap</h4>
-                  <div className="value">{habitInsights.medianGapDays.toFixed(1)} days</div>
+                  <div className="value">{formatNumber(habitInsights.medianGapDays, 1)} days</div>
                   <div className="sub">Typical gap between active days</div>
                 </div>
               )}
@@ -1119,7 +1063,7 @@ export default function FunStats() {
                 <div className="funstats-stat-card">
                   <h4>Mode Switch Rate</h4>
                   <div className="value">{habitInsights.modeSwitch.percent}%</div>
-                  <div className="sub">{habitInsights.modeSwitch.switches} switches across {habitInsights.modeSwitch.transitions} transitions</div>
+                  <div className="sub">{habitInsights.modeSwitch.switches.toLocaleString()} switches across {habitInsights.modeSwitch.transitions.toLocaleString()} transitions</div>
                 </div>
               )}
               {habitInsights.weekendDistanceBias && (
@@ -1136,7 +1080,7 @@ export default function FunStats() {
                   <div className="sub">
                     {predictableWeekdayHour != null
                       ? `${formatHour(predictableWeekdayHour)} starts, spread ${habitInsights.mostPredictableWeekday.stdDevHours.toFixed(1)}h`
-                      : `${habitInsights.mostPredictableWeekday.sampleCount} journeys`}
+                      : `${habitInsights.mostPredictableWeekday.sampleCount.toLocaleString()} journeys`}
                   </div>
                 </div>
               )}
@@ -1150,8 +1094,8 @@ export default function FunStats() {
                 {TRAVEL_MODES.filter(m => data.modeCounts[m] > 0).map(m => (
                   <div key={m} className="funstats-stat-card">
                     <h4>{modeLabel(m)}</h4>
-                    <div className="value">{data.modeCounts[m]}</div>
-                    <div className="sub">{cd(data.modeDistances[m])?.toFixed(1) ?? '--'} {distanceUnit} · {((data.modeCounts[m] / data.totalRoutes) * 100).toFixed(0)}%</div>
+                    <div className="value">{data.modeCounts[m].toLocaleString()}</div>
+                    <div className="sub">{formatNumber(cd(data.modeDistances[m]), 1) ?? '--'} {distanceUnit} · {((data.modeCounts[m] / data.totalRoutes) * 100).toFixed(0)}%</div>
                   </div>
                 ))}
               </div>
@@ -1179,7 +1123,7 @@ export default function FunStats() {
                 {data.elevation.totalGainM > 0 && (
                   <div className="funstats-stat-card">
                     <h4>Everests Climbed</h4>
-                    <div className="value">{(data.elevation.totalGainM / EVEREST_M).toFixed(1)}x</div>
+                    <div className="value">{formatNumber(data.elevation.totalGainM / EVEREST_M, 1)}x</div>
                     <div className="sub">{elev(EVEREST_M)} {elevationUnit} each</div>
                   </div>
                 )}
@@ -1194,7 +1138,7 @@ export default function FunStats() {
                 {data.superlatives.map((s, i) => (
                   <div key={i} className="funstats-stat-card">
                     <h4>{s.title}</h4>
-                    <div className="value" style={{ fontSize: '0.95rem' }}>{s.desc}</div>
+                    <div className="value" style={{ fontSize: '0.95rem' }}>{s.desc.replace(/\d{4,}/g, n => Number(n).toLocaleString())}</div>
                     <div className="sub">{s.detail}</div>
                   </div>
                 ))}
@@ -1212,7 +1156,7 @@ export default function FunStats() {
                     <div key={a.key} className="funstats-progress-item">
                       <div className="funstats-progress-header">
                         <span className="funstats-progress-title">{a.title}</span>
-                        <span className="funstats-progress-nums">{Math.round(a.current)} / {a.target} {a.unit}</span>
+                        <span className="funstats-progress-nums">{Math.round(a.current).toLocaleString()} / {a.target.toLocaleString()} {a.unit}</span>
                       </div>
                       <div className="funstats-progress-bar-wrap">
                         <div className="funstats-progress-bar" style={{ width: `${pct}%` }} />
@@ -1230,14 +1174,14 @@ export default function FunStats() {
               {data.longestByDistance && (
                 <div className="funstats-stat-card">
                   <h4>Longest Journey</h4>
-                  <div className="value">{cd(data.longestByDistance.distanceMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                  <div className="value">{formatNumber(cd(data.longestByDistance.distanceMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                   <div className="sub">{data.longestByDistance.name || data.longestByDistance.date}</div>
                 </div>
               )}
               {data.shortestByDistance && (
                 <div className="funstats-stat-card">
                   <h4>Shortest Journey</h4>
-                  <div className="value">{cd(data.shortestByDistance.distanceMiles)?.toFixed(2) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                  <div className="value">{formatNumber(cd(data.shortestByDistance.distanceMiles), 2) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                   <div className="sub">{data.shortestByDistance.name || data.shortestByDistance.date}</div>
                 </div>
               )}
@@ -1251,28 +1195,28 @@ export default function FunStats() {
               {data.fastestByAvgSpeed && (
                 <div className="funstats-stat-card">
                   <h4>Fastest Avg Speed</h4>
-                  <div className="value">{cs(data.fastestByAvgSpeed.avgSpeedMph)?.toFixed(1) ?? '--'}<span className="unit">{speedUnit}</span></div>
+                  <div className="value">{formatNumber(cs(data.fastestByAvgSpeed.avgSpeedMph), 1) ?? '--'}<span className="unit">{speedUnit}</span></div>
                   <div className="sub">{data.fastestByAvgSpeed.name || data.fastestByAvgSpeed.date}</div>
                 </div>
               )}
               {data.mostProductiveDay && (
                 <div className="funstats-stat-card">
                   <h4>Best Day</h4>
-                  <div className="value">{cd(data.mostProductiveDay.distanceMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                  <div className="value">{formatNumber(cd(data.mostProductiveDay.distanceMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                   <div className="sub">{formatDate(data.mostProductiveDay.date)}</div>
                 </div>
               )}
               {data.mostProductiveMonth && (
                 <div className="funstats-stat-card">
                   <h4>Best Month</h4>
-                  <div className="value">{cd(data.mostProductiveMonth.distanceMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                  <div className="value">{formatNumber(cd(data.mostProductiveMonth.distanceMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                   <div className="sub">{formatMonth(data.mostProductiveMonth.month)}</div>
                 </div>
               )}
               {data.mostProductiveWeek && (
                 <div className="funstats-stat-card">
                   <h4>Best Week</h4>
-                  <div className="value">{cd(data.mostProductiveWeek.distanceMiles)?.toFixed(1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
+                  <div className="value">{formatNumber(cd(data.mostProductiveWeek.distanceMiles), 1) ?? '--'}<span className="unit">{distanceUnit}</span></div>
                   <div className="sub">{formatDate(data.mostProductiveWeek.startDate)} – {formatDate(data.mostProductiveWeek.endDate)}</div>
                 </div>
               )}
@@ -1291,7 +1235,7 @@ export default function FunStats() {
                       <span className="funstats-cluster-rank">{i + 1}</span>
                       <div className="funstats-cluster-info">
                         <div className="funstats-cluster-coord">{name || `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`}</div>
-                        <div className="funstats-cluster-visits">{c.visitCount} departure{c.visitCount !== 1 ? 's' : ''}</div>
+                        <div className="funstats-cluster-visits">{c.visitCount.toLocaleString()} departure{c.visitCount !== 1 ? 's' : ''}</div>
                       </div>
                     </li>
                   );

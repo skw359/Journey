@@ -11,7 +11,7 @@ export function formatCompactDurationMs(ms) {
   const h = Math.floor(s / 3600); s %= 3600;
   const m = Math.floor(s / 60);
   const parts = [];
-  if (d) parts.push(`${d}d`);
+  if (d) parts.push(`${d.toLocaleString()}d`);
   if (h) parts.push(`${h}h`);
   if (m || parts.length === 0) parts.push(`${m}m`);
   return parts.join(' ');
