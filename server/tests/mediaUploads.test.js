@@ -49,7 +49,7 @@ test('resumable media uploads', { skip: h.skipReason() }, async (t) => {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
                 const full = path.join(dir, entry.name);
                 if (entry.isDirectory()) walk(full);
-                else if (full.endsWith(filename)) match = full;
+                else if (full.endsWith(path.normalize(filename))) match = full;
             }
         };
         walk(path.join(dataDir, 'photos'));

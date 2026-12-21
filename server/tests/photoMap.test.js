@@ -137,7 +137,7 @@ test('photo map: capture time and place', { skip: h.skipReason() }, async (t) =>
         await pool.query(`UPDATE ${schema}.photos SET taken_at = NULL, lat = NULL, lon = NULL, geo_source = NULL, capture_read = FALSE`);
         const { backfillPhotoCapture } = require('../utils/photoCaptureBackfill');
         assert.equal(await backfillPhotoCapture(), 5, 'the video is read from its kept original');
-        const { rows } = await pool.query(`SELECT original_name, geo_source, capture_read FROM ${schema}.photos ORDER BY original_name`);
+        const { rows } = await pool.query(`SELECT original_name, geo_source, capture_read FROM ${schema}.photos ORDER BY original_name COLLATE "C"`);
         assert.deepEqual(rows.map((r) => [r.original_name, r.geo_source, r.capture_read]), [
             ['bare.jpg', null, true],
             ['clip.mov', 'exif', true],
