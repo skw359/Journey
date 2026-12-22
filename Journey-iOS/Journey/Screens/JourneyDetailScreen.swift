@@ -18,6 +18,7 @@ struct JourneyDetailScreen: View {
     @State private var newName = ""
     @State private var showFullscreenMap = false
     @State private var showRouteCard = false
+    @State private var showReplay = false
     @State private var showShareSheet = false
     @State private var showPhotoPicker = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
@@ -97,6 +98,7 @@ struct JourneyDetailScreen: View {
                             mapIsOpen: showFullscreenMap && journey.id == selectedID,
                             onOpenMap: { openFullscreenMap() },
                             onOpenRouteCard: { showRouteCard = true },
+                            onReplay: { showReplay = true },
                             onAddPhotos: { addPhotos(to: journey.id) }
                         )
                         .equatable()
@@ -122,7 +124,8 @@ struct JourneyDetailScreen: View {
                     onShare: { showShareSheet = true },
                     onAddPhotos: { addPhotos(to: selectedID) },
                     onOpenMap: { openFullscreenMap() },
-                    onOpenRouteCard: { showRouteCard = true }
+                    onOpenRouteCard: { showRouteCard = true },
+                    onReplay: { showReplay = true }
                 )
                 .opacity(showFullscreenMap ? 0 : 1)
             }
@@ -162,6 +165,11 @@ struct JourneyDetailScreen: View {
         .fullScreenCover(isPresented: $showRouteCard) {
             if let detail = selectedDetail {
                 RouteCardView(detail: detail)
+            }
+        }
+        .fullScreenCover(isPresented: $showReplay) {
+            if let detail = selectedDetail {
+                ReplayScreen(detail: detail, store: store)
             }
         }
         .sheet(isPresented: $showShareSheet) {
@@ -531,6 +539,7 @@ private struct JourneyStoryChrome: View {
     let onAddPhotos: () -> Void
     let onOpenMap: () -> Void
     let onOpenRouteCard: () -> Void
+    let onReplay: () -> Void
 
     var body: some View {
         let progress = min(max((scrollState.offsets[selectedID] ?? 0) / 240, 0), 1)
@@ -575,6 +584,8 @@ private struct JourneyStoryChrome: View {
                         Button("Rename", systemImage: "pencil", action: onRename)
                         Button("Add Photos & Videos", systemImage: "photo.badge.plus", action: onAddPhotos)
                             .disabled(!canAddPhotos)
+                        Button("Replay", systemImage: "play.fill", action: onReplay)
+                            .disabled(!hasRoute)
                         Button("Full-Screen Map", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpenMap)
                             .disabled(!hasRoute)
                         Button("Route Card", systemImage: "map.fill", action: onOpenRouteCard)
@@ -657,6 +668,7 @@ private struct JourneyStoryPage: View, Equatable {
     let mapIsOpen: Bool
     let onOpenMap: () -> Void
     let onOpenRouteCard: () -> Void
+    let onReplay: () -> Void
     let onAddPhotos: () -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -720,6 +732,7 @@ private struct JourneyStoryPage: View, Equatable {
                             onRetry: { Task { await store.load(summary.id, force: true) } },
                             onOpenMap: onOpenMap,
                             onOpenRouteCard: onOpenRouteCard,
+                            onReplay: onReplay,
                             onOpenMedia: { viewerItem = MediaViewerItem(id: $0) },
                             onDeleteMedia: deleteMedia,
                             onAddPhotos: onAddPhotos
@@ -1044,6 +1057,7 @@ private struct JourneyStoryDetails: View {
     let onRetry: () -> Void
     let onOpenMap: () -> Void
     let onOpenRouteCard: () -> Void
+    let onReplay: () -> Void
     let onOpenMedia: (String) -> Void
     let onDeleteMedia: (JourneyPhoto) -> Void
     let onAddPhotos: () -> Void
@@ -1145,7 +1159,7 @@ private struct JourneyStoryDetails: View {
 
             hairline
 
-            actions
+            actions(for: detail)
         }
         .padding(.top, 12)
     }
@@ -1188,14 +1202,29 @@ private struct JourneyStoryDetails: View {
         }
     }
 
-    private var actions: some View {
-        Button(action: onOpenRouteCard) {
-            Label("Route Card", systemImage: "map.fill")
+    private func actions(for detail: JourneyDetail) -> some View {
+        HStack(spacing: 12) {
+            if detail.routeCoordinates.count >= 2 {
+                actionButton("Replay", systemImage: "play.fill", foreground: .white, fill: .white.opacity(0.12), action: onReplay)
+            }
+            actionButton("Route Card", systemImage: "map.fill", foreground: .black, fill: AppConstants.journeyGreen, action: onOpenRouteCard)
+        }
+    }
+
+    private func actionButton(
+        _ title: String,
+        systemImage: String,
+        foreground: Color,
+        fill: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
                 .font(.montserrat(size: 15, weight: .semibold))
-                .foregroundStyle(.black)
+                .foregroundStyle(foreground)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .background(Capsule().fill(AppConstants.journeyGreen))
+                .background(Capsule().fill(fill))
         }
         .buttonStyle(.plain)
     }
@@ -1668,7 +1697,7 @@ private struct UploadProgressRing: View {
     }
 }
 
-private struct JourneyMediaViewer: View {
+struct JourneyMediaViewer: View {
     let journeyID: String
     let store: JourneyDetailStore
 

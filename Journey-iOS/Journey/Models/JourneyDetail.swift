@@ -105,6 +105,17 @@ struct JourneyPhoto: Codable, Equatable {
     let durationMs: Int?
     let width: Int?
     let height: Int?
+    let takenAt: String?
+    let location: Location?
+
+    struct Location: Codable, Equatable {
+        let lat: Double
+        let lon: Double
+    }
+
+    var takenDate: Date? {
+        takenAt.flatMap { ISODateParser.date(from: $0) }
+    }
 
     var isVideo: Bool { kind == "video" }
     var isProcessing: Bool { status == "processing" }
