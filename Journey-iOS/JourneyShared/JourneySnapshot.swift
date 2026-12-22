@@ -8,12 +8,20 @@ nonisolated struct JourneySnapshot: Codable, Equatable {
         let name: String
         let start: Date
         let miles: Double
+        // Optional, so a list saved by an older version of the app still loads.
+        var end: Date?
+        var seconds: Int?
+        /// The last city it passed through.
+        var place: String?
+        /// The cover photo's filename on the server.
+        var photo: String?
     }
 
     var useMetric: Bool
     var journeys: [Entry]
 
     static let appGroup = "group.com.mason.Journey"
+    static let lastJourneyWidgetKind = "LastJourney"
 
     private static var fileURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
@@ -41,22 +49,9 @@ nonisolated struct JourneySnapshot: Codable, Equatable {
         return (inWeek.reduce(0) { $0 + $1.miles }, inWeek.count)
     }
 
-    /// The latest earlier year's longest journey on this date. Feb 29 shows on Feb 28 in other years.
-    func onThisDay(_ date: Date, timeZone: TimeZone = .current) -> (entry: Entry, yearsAgo: Int)? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let today = calendar.dateComponents([.year, .month, .day], from: date)
-        guard let year = today.year else { return nil }
-        let isLeapYear = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-        let includesLeapDay = !isLeapYear && today.month == 2 && today.day == 28
-
-        let matches = journeys.compactMap { entry -> (entry: Entry, yearsAgo: Int)? in
-            let parts = calendar.dateComponents([.year, .month, .day], from: entry.start)
-            guard let entryYear = parts.year, entryYear < year, parts.month == today.month,
-                  parts.day == today.day || (includesLeapDay && parts.day == 29) else { return nil }
-            return (entry, year - entryYear)
-        }
-        return matches.min { ($0.yearsAgo, -$0.entry.miles) < ($1.yearsAgo, -$1.entry.miles) }
+    /// The journey that finished last.
+    var latest: Entry? {
+        journeys.max { ($0.end ?? $0.start, $0.start, $0.id) < ($1.end ?? $1.start, $1.start, $1.id) }
     }
 
     func distanceText(miles: Double) -> String {

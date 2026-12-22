@@ -1,9 +1,10 @@
-// The current recording's start and distance, left in the App Group for the Start widget.
+// The current recording's start and distance, left in the App Group for the Start widget and control.
 
 import Foundation
 
 nonisolated enum RecordingStatus {
     static let widgetKind = "StartJourney"
+    static let controlKind = "RecordJourney"
 
     private static let startedAtKey = "recordingStartedAt"
     private static let distanceKey = "recordingDistance"

@@ -32,18 +32,93 @@ final class WidgetAndDriveTests: XCTestCase {
         XCTAssertEqual(week.count, 2)
     }
 
-    func testOnThisDayPrefersTheLatestYearThenTheLongest() {
-        let memory = snapshot([("old", day(2023, 12, 22), 50), ("short", day(2025, 12, 22), 1),
-                               ("long", day(2025, 12, 22), 9), ("today", day(2026, 12, 22), 99)])
-            .onThisDay(day(2026, 12, 22), timeZone: utc)
-        XCTAssertEqual(memory?.entry.id, "long")
-        XCTAssertEqual(memory?.yearsAgo, 1)
+    private func memories(_ journeys: [(String, Date, Double)], on date: Date) -> [JourneyMemory] {
+        snapshot(journeys).memories(on: date, timeZone: utc)
+    }
+
+    func testMemoriesStartWithTheLatestAnniversaryAndEachYearsLongest() {
+        let found = memories([("old", day(2023, 12, 22), 50), ("short", day(2025, 12, 22), 1),
+                              ("long", day(2025, 12, 22), 9), ("today", day(2026, 12, 22), 99)],
+                             on: day(2026, 12, 22))
+        XCTAssertEqual(found.prefix(2).map(\.entry.id), ["long", "old"])
+        XCTAssertEqual(found.prefix(2).map(\.kind), [.anniversary(yearsAgo: 1), .anniversary(yearsAgo: 3)])
+        XCTAssertFalse(found.contains { $0.entry.id == "today" })
+    }
+
+    func testMemoriesFallBackToTheSameWeekThenToOlderJourneys() {
+        let found = memories([("near", day(2025, 12, 25), 1), ("far", day(2025, 12, 26), 1),
+                              ("recent", day(2026, 12, 10), 1)], on: day(2026, 12, 22))
+        XCTAssertEqual(found.map(\.entry.id), ["near", "far"])
+        XCTAssertEqual(found.map(\.kind), [.sameWeek, .earlier])
+    }
+
+    func testTheSameWeekCrossesNewYear() {
+        XCTAssertEqual(memories([("eve", day(2024, 12, 31), 1)], on: day(2026, 1, 2)).first?.kind, .sameWeek)
     }
 
     func testLeapDayShowsOnFebruary28InOtherYears() {
-        let journeys = snapshot([("leap", day(2024, 2, 29), 1)])
-        XCTAssertEqual(journeys.onThisDay(day(2027, 2, 28), timeZone: utc)?.entry.id, "leap")
-        XCTAssertNil(journeys.onThisDay(day(2028, 2, 28), timeZone: utc))
+        let leap = [("leap", day(2024, 2, 29), 1.0)]
+        XCTAssertEqual(memories(leap, on: day(2027, 2, 28)).first?.kind, .anniversary(yearsAgo: 3))
+        XCTAssertEqual(memories(leap, on: day(2028, 2, 28)).first?.kind, .sameWeek)
+        XCTAssertEqual(memories(leap, on: day(2028, 2, 29)).first?.kind, .anniversary(yearsAgo: 4))
+    }
+
+    func testAnAnniversaryStaysAllDayAndShuffleMovesOn() {
+        let found = memories([("anniversary", day(2025, 12, 22), 1), ("a", day(2025, 6, 1), 1),
+                              ("b", day(2025, 7, 1), 1)], on: day(2026, 12, 22))
+        func shown(_ hour: Double, skipping: Int = 0) -> String? {
+            let midnight = calendar.startOfDay(for: day(2026, 12, 22))
+            return JourneySnapshot.memory(from: found, at: midnight + hour * 3600, skipping: skipping,
+                                          calendar: calendar)?.entry.id
+        }
+        XCTAssertEqual(Set([0, 5, 9, 13, 17, 21].map { shown($0) }), ["anniversary"])
+        XCTAssertEqual(Set((0..<3).map { shown(9, skipping: $0) }), ["anniversary", "a", "b"])
+        XCTAssertEqual(shown(9, skipping: 3), "anniversary")
+    }
+
+    func testMemoriesPreferPhotosAndAreTheSameEveryTime() {
+        var journeys = snapshot((1...20).map { ("\($0)", day(2026, 5, $0), 1) })
+        for index in 0..<6 { journeys.journeys[index * 3].photo = "photo.jpg" }
+        let found = journeys.memories(on: day(2026, 12, 22), timeZone: utc)
+        XCTAssertEqual(found.count, 6)
+        XCTAssertTrue(found.allSatisfy { $0.entry.photo != nil })
+        XCTAssertEqual(found, journeys.memories(on: day(2026, 12, 22), timeZone: utc))
+    }
+
+    func testShuffleLastsUntilTheNextTurn() {
+        let start = MemoryShuffle.turnStart(of: day(2026, 12, 22))
+        let before = MemoryShuffle.skipping(at: start)
+        MemoryShuffle.shuffle(at: start)
+        MemoryShuffle.shuffle(at: start + 60)
+        XCTAssertEqual(MemoryShuffle.skipping(at: start + 3 * 3600), before + 2)
+        XCTAssertEqual(MemoryShuffle.skipping(at: start + 5 * 3600), 0)
+    }
+
+    func testTheHeatmapEndsTodayAndAddsUpEachDay() {
+        // 2026-12-22 is a Tuesday, and weeks start on Monday here.
+        let map = TravelHeatmap(journeys: snapshot([("a", day(2026, 12, 22), 3), ("b", day(2026, 12, 22), 4),
+                                                    ("c", day(2026, 12, 14), 1), ("old", day(2026, 12, 13), 9)]).journeys,
+                                weeks: 2, endingOn: day(2026, 12, 22) + 60, calendar: calendar)
+        XCTAssertEqual(map.weeks.map(\.count), [7, 7])
+        XCTAssertEqual(map.weeks[1].map { $0?.miles }, [0, 7, nil, nil, nil, nil, nil])
+        XCTAssertEqual(map.weeks[0][0]?.level, 2)
+        XCTAssertEqual(map.weeks[1][1]?.level, 4)
+        XCTAssertEqual(map.miles, 8)
+        XCTAssertEqual(map.activeDays, 2)
+    }
+
+    func testTheLastJourneyIsTheOneThatFinishedLast() {
+        var journeys = snapshot([("long", day(2026, 12, 1), 1), ("short", day(2026, 12, 2), 1)])
+        XCTAssertEqual(journeys.latest?.id, "short")
+        journeys.journeys[0].end = day(2026, 12, 3)
+        XCTAssertEqual(journeys.latest?.id, "long")
+    }
+
+    func testAListSavedByAnOlderVersionStillLoads() throws {
+        let old = #"{"useMetric":true,"journeys":[{"id":"1","name":"Trip","start":0,"miles":2}]}"#
+        let loaded = try JSONDecoder().decode(JourneySnapshot.self, from: Data(old.utf8))
+        XCTAssertEqual(loaded.journeys.first?.id, "1")
+        XCTAssertNil(loaded.journeys.first?.photo)
     }
 
     func testWidgetLinkRoundTrips() throws {

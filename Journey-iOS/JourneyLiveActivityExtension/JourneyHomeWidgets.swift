@@ -1,11 +1,11 @@
-// Home and Lock Screen widgets: This Week, On This Day and Start/Stop Journey.
+// The This Week and Start/Stop Journey widgets, and what the other widgets share.
 
 import AppIntents
 import SwiftUI
 import WidgetKit
 
-private let accent = Color(red: 0, green: 230 / 255, blue: 118 / 255)
-private let stopRed = Color(red: 1, green: 59 / 255, blue: 48 / 255)
+let accent = Color(red: 0, green: 230 / 255, blue: 118 / 255)
+let stopRed = Color(red: 1, green: 59 / 255, blue: 48 / 255)
 
 nonisolated struct SnapshotEntry: TimelineEntry {
     let date: Date
@@ -15,11 +15,11 @@ nonisolated struct SnapshotEntry: TimelineEntry {
 /// An entry now and at each of the next midnights, so dates roll over without the app running.
 nonisolated struct SnapshotProvider: TimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry {
-        SnapshotEntry(date: .now, snapshot: JourneySnapshot(useMetric: false, journeys: []))
+        SnapshotEntry(date: .now, snapshot: .sample)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-        completion(SnapshotEntry(date: .now, snapshot: JourneySnapshot.load()))
+        completion(SnapshotEntry(date: .now, snapshot: .load(orSampleIf: context.isPreview)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
@@ -29,6 +29,24 @@ nonisolated struct SnapshotProvider: TimelineProvider {
         let midnights = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let entries = ([.now] + midnights).map { SnapshotEntry(date: $0, snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .atEnd))
+    }
+}
+
+nonisolated extension JourneySnapshot {
+    /// Made-up journeys for the widget gallery, before there are real ones.
+    static func load(orSampleIf isPreview: Bool) -> JourneySnapshot? {
+        let saved = load()
+        return isPreview && saved?.journeys.isEmpty != false ? sample : saved
+    }
+
+    static var sample: JourneySnapshot {
+        let travelDays = (0..<170).filter { ($0 * 7 + $0 / 5) % 3 != 1 }
+        let journeys = travelDays.map { (day: Int) -> Entry in
+            let miles: Double = day == 0 ? 42.6 : Double((day * 37) % 60 + 2)
+            let start = Date.now.addingTimeInterval(-86400 * Double(day))
+            return Entry(id: "sample-\(day)", name: "Coast Drive", start: start, miles: miles, seconds: 5040)
+        }
+        return JourneySnapshot(useMetric: false, journeys: journeys)
     }
 }
 
@@ -86,62 +104,11 @@ private struct ThisWeekView: View {
     }
 }
 
-struct OnThisDayWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "OnThisDay", provider: SnapshotProvider()) { entry in
-            OnThisDayView(entry: entry)
-                .containerBackground(.black, for: .widget)
-        }
-        .configurationDisplayName("On This Day")
-        .description("A journey from this date in an earlier year.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
-    }
-}
-
-private struct OnThisDayView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: SnapshotEntry
+struct OpenAppNote: View {
+    var text = "Open Journey"
 
     var body: some View {
-        if let snapshot = entry.snapshot {
-            if let memory = snapshot.onThisDay(entry.date) {
-                memoryView(memory.entry, yearsAgo: memory.yearsAgo, snapshot: snapshot)
-                    .widgetURL(JourneySnapshot.url(forJourney: memory.entry.id))
-            } else {
-                Text("No past journeys on this day.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } else {
-            OpenAppNote()
-        }
-    }
-
-    private func memoryView(_ journey: JourneySnapshot.Entry, yearsAgo: Int, snapshot: JourneySnapshot) -> some View {
-        let isLockScreen = family == .accessoryRectangular
-        return VStack(alignment: .leading, spacing: isLockScreen ? 0 : 4) {
-            Text(yearsAgo == 1 ? "1 YEAR AGO" : "\(yearsAgo) YEARS AGO")
-                .font(.caption2.bold())
-                .foregroundStyle(accent)
-                .widgetAccentable()
-            if !isLockScreen { Spacer() }
-            Text(journey.name)
-                .font(isLockScreen ? .headline : .title3.bold())
-                .lineLimit(isLockScreen ? 1 : 2)
-                .privacySensitive()
-            Text("\(snapshot.distanceText(miles: journey.miles)) \(snapshot.distanceUnit) · \(journey.start.formatted(.dateTime.year()))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .privacySensitive()
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct OpenAppNote: View {
-    var body: some View {
-        Text("Open Journey")
+        Text(text)
             .font(.caption)
             .multilineTextAlignment(.center)
             .foregroundStyle(.secondary)
@@ -269,7 +236,7 @@ private struct StartJourneyView: View {
 }
 
 /// A tinted glow with a dotted route crossing the corner.
-private struct StartJourneyBackground: View {
+struct StartJourneyBackground: View {
     let tint: Color
 
     var body: some View {

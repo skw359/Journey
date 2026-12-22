@@ -132,10 +132,14 @@ enum JourneyWidgets {
         let entries = journeys.compactMap { journey in
             journey.startDate.map {
                 JourneySnapshot.Entry(id: journey.id, name: journey.displayName, start: $0,
-                                      miles: journey.distanceMiles ?? 0)
+                                      miles: journey.distanceMiles ?? 0, end: journey.endDate,
+                                      seconds: journey.durationSeconds, place: journey.destination,
+                                      photo: journey.coverPhoto)
             }
         }
-        save(JourneySnapshot(useMetric: useMetric, journeys: entries))
+        let snapshot = JourneySnapshot(useMetric: useMetric, journeys: entries)
+        save(snapshot)
+        WidgetImagePreparer.shared.prepare(snapshot)
     }
 
     static func updateUnits() {
@@ -144,7 +148,7 @@ enum JourneyWidgets {
         save(snapshot)
     }
 
-    /// Switches the Start widget between Start and Stop.
+    /// Switches the Start widget and the control between Start and Stop.
     static func recordingChanged(startedAt: Date?) {
         guard startedAt != RecordingStatus.startedAt else { return }
         RecordingStatus.startedAt = startedAt
@@ -152,6 +156,11 @@ enum JourneyWidgets {
             RecordingStatus.formatDistance(miles: 0, useMetric: useMetric)
         }
         reloadStartWidget()
+        reloadControl()
+    }
+
+    static func reloadControl() {
+        ControlCenter.shared.reloadControls(ofKind: RecordingStatus.controlKind)
     }
 
     /// iOS allows about 40 to 70 background reloads a day, so they get rarer as the trip gets longer.
@@ -173,6 +182,7 @@ enum JourneyWidgets {
 
     static func clear() {
         JourneySnapshot.clear()
+        WidgetImagePreparer.shared.clear()
         WidgetCenter.shared.reloadAllTimelines()
     }
 

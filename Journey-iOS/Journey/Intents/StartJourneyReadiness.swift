@@ -1,4 +1,5 @@
-// Whether Siri, Shortcuts or the widget can start a journey, and the errors when not.
+// Starting a journey for Siri, Shortcuts, the widget and the control: whether it can, and the
+// errors when not.
 
 import AppIntents
 import CoreLocation
@@ -33,6 +34,53 @@ enum StartJourneyReadiness: Equatable {
                 self = isInForeground ? .ready : .needsForeground
             }
         }
+    }
+}
+
+extension AppIntent {
+    /// Starts recording, opening the app first if it has to. Returns false if a journey was
+    /// already recording.
+    @MainActor
+    @discardableResult
+    func startJourney(with locationService: LocationService) async throws -> Bool {
+        var readiness = currentReadiness(locationService)
+        if readiness == .needsForeground {
+            try await continueInForeground("Journey needs to open to start recording.", alwaysConfirm: false)
+            readiness = currentReadiness(locationService)
+        }
+
+        switch readiness {
+        case .alreadyRecording:
+            return false
+        case .notPaired:
+            throw StartJourneyError.notPaired
+        case .locationDenied:
+            throw StartJourneyError.locationDenied
+        case .needsForeground:
+            throw StartJourneyError.couldNotOpen
+        case .ready:
+            break
+        }
+
+        locationService.startRecording()
+        guard locationService.isRecording else { throw StartJourneyError.didNotStart }
+
+        // A trip started from the background gets the same keep-alive steps as one that was
+        // started in the app and then left.
+        if systemContext.currentMode == .background {
+            locationService.appDidEnterBackground()
+        }
+        return true
+    }
+
+    @MainActor
+    private func currentReadiness(_ locationService: LocationService) -> StartJourneyReadiness {
+        StartJourneyReadiness(
+            isPaired: ServerPairing.stored != nil,
+            isRecording: locationService.isRecording,
+            locationAuthorization: locationService.locationAuthorization,
+            isInForeground: systemContext.currentMode == .foreground
+        )
     }
 }
 
