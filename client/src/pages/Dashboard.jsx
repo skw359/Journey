@@ -54,6 +54,8 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const [isLoading, setIsLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [measureActive, setMeasureActive] = useState(false);
+  const [replayRouteId, setReplayRouteId] = useState(null);
+  const replayActive = Boolean(replayRouteId) && replayRouteId === currentRoute?.id;
 
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   // Tracked by id: the viewable list shifts when a video finishes processing.
@@ -142,6 +144,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
       cacheRouteDetail(route);
       setCurrentRoute(route);
       setCurrentRouteId(routeId);
+      setReplayRouteId(null);
     } catch (err) {
       console.error(err);
     } finally {
@@ -177,11 +180,11 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
     loadFullDetail(currentRouteIdRef.current);
   }, [loadFullDetail]);
 
-  // Measuring snaps to the recorded track, so it needs every point: the
-  // 100-point preview would put A and B on shortcuts the journey never took.
+  // Measuring and replaying run along the recorded track, so they need every point:
+  // the 100-point preview takes shortcuts the journey never took.
   useEffect(() => {
-    if (measureActive && currentRouteId) loadFullDetail(currentRouteId);
-  }, [measureActive, currentRouteId, loadFullDetail]);
+    if ((measureActive || replayActive) && currentRouteId) loadFullDetail(currentRouteId);
+  }, [measureActive, replayActive, currentRouteId, loadFullDetail]);
 
   // The first load, once. It may open the journey named in the URL, then clears that parameter.
   const loadInitialRoutes = useEffectEvent(async () => {
@@ -446,6 +449,11 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const viewableMedia = (currentRoute?.photos || []).filter(isViewable);
   const viewerIndex = viewableMedia.findIndex(p => p.id === viewerMediaId);
   const deletePreview = previewFilename(photoToDelete);
+
+  const handleViewPhoto = (id) => {
+    setViewerMediaId(id);
+    setPhotoViewerOpen(true);
+  };
 
   const handleDeletePhoto = async () => {
     if (!currentRouteId || !photoToDelete) return;
@@ -724,6 +732,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
               loading={isLoading}
               sidebarCollapsed={sidebarCollapsed}
               measureActive={measureActive}
+              replayActive={replayActive}
               hero={(
                 <>
                   <RouteMap
@@ -734,6 +743,9 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
                     fullscreen
                     measureActive={measureActive}
                     onMeasureActiveChange={setMeasureActive}
+                    replayActive={replayActive}
+                    onReplayClose={() => setReplayRouteId(null)}
+                    onViewPhoto={handleViewPhoto}
                   />
 
                   <JourneyTopOverlay
@@ -741,7 +753,15 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
                     geoLabel={geoLabel}
                     geoLoading={geoLoading}
                     measureActive={measureActive}
-                    onToggleMeasure={() => setMeasureActive(prev => !prev)}
+                    onToggleMeasure={() => {
+                      setReplayRouteId(null);
+                      setMeasureActive(prev => !prev);
+                    }}
+                    replayActive={replayActive}
+                    onToggleReplay={() => {
+                      setMeasureActive(false);
+                      setReplayRouteId(replayActive ? null : currentRoute.id);
+                    }}
                     travelModeDropdownOpen={travelModeDropdownOpen}
                     onToggleTravelModeDropdown={(e) => { e?.stopPropagation?.(); setTravelModeDropdownOpen(prev => !prev); }}
                     onUpdateTravelMode={handleUpdateTravelMode}
@@ -766,10 +786,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
                   setPhotoToDelete(item);
                   setDeletePhotoModalOpen(true);
                 }}
-                onViewPhoto={(id) => {
-                  setViewerMediaId(id);
-                  setPhotoViewerOpen(true);
-                }}
+                onViewPhoto={handleViewPhoto}
               />
             </JourneyStage>
           )}

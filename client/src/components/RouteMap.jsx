@@ -26,9 +26,12 @@ import { douglasPeucker, getToleranceForZoom, shouldShowHover } from '../utils/s
 import { speedToColor } from '../utils/speedColors';
 import { createBuildingProbe } from '../utils/buildingProbe';
 import { createRouteMeasure } from '../utils/routeMeasure';
+import { createRouteReplay } from '../utils/routeReplay';
+import { canReplay } from '../utils/replay';
 import { isZoomWheel, ZOOM_MODIFIER_LABEL } from '../utils/wheelZoom';
 import { escapeHtml } from '../utils/html';
 import WeatherBadge from './WeatherBadge';
+import ReplayBar from './ReplayBar';
 import './RouteMeasure.css';
 
 const SIMPLIFICATION_THRESHOLD = 5000;
@@ -69,6 +72,26 @@ function lonLat(coord) {
   return fromLonLat([coord[1], coord[0]]);
 }
 
+// The room the header, the journey list and the bar at the bottom take from the map.
+function viewPadding(mapEl) {
+  const stageEl = mapEl?.closest('.journey-stage');
+  const topOverlayEl = stageEl?.querySelector('.journey-top-content');
+  const fadeEl = stageEl?.querySelector('.journey-hero-fade');
+  const replayBarEl = stageEl?.querySelector('.replay-bar');
+  const sidebarEl = document.querySelector('.route-list-container.floating:not(.collapsed)');
+  const mapRect = mapEl?.getBoundingClientRect();
+
+  const top = topOverlayEl ? Math.ceil(topOverlayEl.getBoundingClientRect().height) + 24 : 50;
+  // The upper part of the fade into the details is still mostly see-through
+  let bottom = fadeEl ? Math.ceil(fadeEl.getBoundingClientRect().height * 0.6) + 40 : 90;
+  if (replayBarEl) bottom = Math.max(bottom, Math.ceil(replayBarEl.getBoundingClientRect().height) + 48);
+  const left = (sidebarEl && mapRect)
+    ? Math.max(50, Math.ceil(sidebarEl.getBoundingClientRect().right - mapRect.left) + 20)
+    : 50;
+  // On a phone the open list covers nearly the whole map
+  return [top, 50, bottom, mapRect && left > mapRect.width * 0.7 ? 50 : left];
+}
+
 function buildTooltipContent(route, i, units) {
   const startTime = route.profileTimeMs[0];
   const time = route.profileTimeMs[i];
@@ -100,6 +123,9 @@ export default function RouteMap({
   fullscreen,
   measureActive = false,
   onMeasureActiveChange,
+  replayActive = false,
+  onReplayClose,
+  onViewPhoto,
   // Off for visitors without an account: building names and soundings need one.
   allowLookups = true,
 }) {
@@ -120,6 +146,9 @@ export default function RouteMap({
   const [measureInfo, setMeasureInfo] = useState({ count: 0, routeMi: null, airMi: null });
   const [measureMiss, setMeasureMiss] = useState(false);
   const [wheelHintVisible, setWheelHintVisible] = useState(false);
+  const [replayFollowing, setReplayFollowing] = useState(false);
+  const [replayPopupElement] = useState(() => document.createElement('div'));
+  const [reduceMotion] = useState(() => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   const wheelHintTimerRef = useRef(null);
   const measureRef = useRef(null);
   const measureActiveRef = useRef(measureActive);
@@ -130,6 +159,8 @@ export default function RouteMap({
   // Points survive the map being rebuilt (it is, whenever the theme changes).
   const measurePointsStashRef = useRef([]);
   const onMeasureActiveChangeRef = useRef(onMeasureActiveChange);
+  const replayRef = useRef(null);
+  const replayActiveRef = useRef(false);
   const heatmapEnabledRef = useRef(false);
   const heatmapInitedRef = useRef(false);
   const mapRef = useRef(null);
@@ -436,6 +467,16 @@ export default function RouteMap({
     mapInstanceRef.current = map;
     map.addInteraction(measure.interaction);
 
+    replayRef.current = createRouteReplay(map, {
+      popupElement: replayPopupElement,
+      below: markerLayer,
+      getPadding: () => viewPadding(mapRef.current),
+      reduceMotion,
+    });
+    routeLayer.setVisible(!replayActiveRef.current);
+    routeFadeLayer.setVisible(!replayActiveRef.current);
+    map.on('pointerdrag', () => setReplayFollowing(false));
+
     measure.setMode(measureModeRef.current);
     if (routeRef.current) measure.setRoute(routeRef.current);
     if (measureActiveRef.current) {
@@ -452,7 +493,7 @@ export default function RouteMap({
         }
         return;
       }
-      if (evt.dragging) {
+      if (evt.dragging || replayActiveRef.current) {
         tooltipEl.style.display = 'none';
         return;
       }
@@ -494,7 +535,7 @@ export default function RouteMap({
     // their clicks. 'singleclick', not 'click', so double-click zoom does not
     // also fire a geocoder lookup.
     const onSingleClick = (evt) => {
-      if (!allowLookups || measureActiveRef.current) return;
+      if (!allowLookups || measureActiveRef.current || replayActiveRef.current) return;
       let hitOwnFeature = false;
       map.forEachFeatureAtPixel(evt.pixel, (feature) => {
         if (feature.get('tooltipHtml') || typeof feature.get('hoverIdx') === 'number') {
@@ -560,6 +601,7 @@ export default function RouteMap({
 
     const onViewChange = () => {
       clearTimeout(debounceRef.current);
+      if (replayActiveRef.current) return;
       debounceRef.current = setTimeout(() => {
         const currentRoute = routeRef.current;
         if (currentRoute?.coordinates?.length > SIMPLIFICATION_THRESHOLD) {
@@ -588,10 +630,11 @@ export default function RouteMap({
       measurePointsStashRef.current = measure.getPoints();
       measure.destroy();
       measureRef.current = null;
+      replayRef.current = null;
       map.setTarget(null);
       mapInstanceRef.current = null;
     };
-  }, [allowLookups, emitViewportChange, renderRouteLayers, theme]);
+  }, [allowLookups, emitViewportChange, reduceMotion, renderRouteLayers, replayPopupElement, theme]);
 
   useEffect(() => {
     const currentRoute = routeRef.current;
@@ -621,6 +664,26 @@ export default function RouteMap({
       buildingProbeRef.current?.clear();
     }
   }, [measureActive]);
+
+  useEffect(() => {
+    if (!replayActive) return undefined;
+    const setRouteVisible = (visible) => {
+      routeLayerRef.current?.setVisible(visible);
+      routeFadeLayerRef.current?.setVisible(visible);
+    };
+    replayActiveRef.current = true;
+    setRouteVisible(false);
+    if (tooltipRef.current) tooltipRef.current.style.display = 'none';
+    buildingProbeRef.current?.clear();
+    replayRef.current?.fitRoute();
+    return () => {
+      replayActiveRef.current = false;
+      setReplayFollowing(false);
+      replayRef.current?.clear();
+      setRouteVisible(true);
+      renderRouteLayers(routeRef.current);
+    };
+  }, [replayActive, renderRouteLayers]);
 
   useEffect(() => {
     measureModeRef.current = measureMode;
@@ -696,20 +759,7 @@ export default function RouteMap({
     if (isNewRouteSelection) {
       const projected = route.coordinates.map(lonLat);
       const extent = boundingExtent(projected);
-      const stageEl = mapRef.current?.closest('.journey-stage');
-      const topOverlayEl = stageEl?.querySelector('.journey-top-content');
-      const fadeEl = stageEl?.querySelector('.journey-hero-fade');
-      const sidebarEl = document.querySelector('.route-list-container.floating:not(.collapsed)');
-      const mapRect = mapRef.current?.getBoundingClientRect();
-
-      const topPad = topOverlayEl ? Math.ceil(topOverlayEl.getBoundingClientRect().height) + 24 : 50;
-      // The upper part of the fade into the details is still mostly see-through
-      const bottomPad = fadeEl ? Math.ceil(fadeEl.getBoundingClientRect().height * 0.6) + 40 : 90;
-      const leftPad = (sidebarEl && mapRect)
-        ? Math.max(50, Math.ceil(sidebarEl.getBoundingClientRect().right - mapRect.left) + 20)
-        : 50;
-
-      map.getView().fit(extent, { padding: [topPad, 50, bottomPad, leftPad], duration: 0 });
+      map.getView().fit(extent, { padding: viewPadding(mapRef.current), duration: 0 });
     }
     lastRouteIdRef.current = route.id;
 
@@ -804,6 +854,19 @@ export default function RouteMap({
             <X size={16} />
           </button>
         </div>
+      )}
+      {replayActive && canReplay(route) && (
+        <ReplayBar
+          key={route.id}
+          route={route}
+          replayRef={replayRef}
+          popupElement={replayPopupElement}
+          reduceMotion={reduceMotion}
+          following={replayFollowing}
+          onFollowingChange={setReplayFollowing}
+          onClose={onReplayClose}
+          onViewPhoto={onViewPhoto}
+        />
       )}
       <div className={`map-wheel-hint${wheelHintVisible ? ' visible' : ''}`} aria-hidden="true">
         Use {ZOOM_MODIFIER_LABEL} + scroll to zoom the map

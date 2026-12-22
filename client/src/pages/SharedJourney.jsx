@@ -20,6 +20,7 @@ export default function SharedJourney() {
   const [error, setError] = useState(null);
   const [chosenUnits, setChosenUnits] = useState(null);
   const [viewerId, setViewerId] = useState(null);
+  const [replayActive, setReplayActive] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,10 +57,23 @@ export default function SharedJourney() {
               <JourneyStage
                 routeId={journey.id}
                 sidebarCollapsed
+                replayActive={replayActive}
                 hero={(
                   <>
-                    <RouteMap route={journey} sidebarCollapsed weather={journey.weather} fullscreen allowLookups={false} />
-                    <JourneyTopOverlay route={journey} />
+                    <RouteMap
+                      route={journey}
+                      sidebarCollapsed
+                      weather={journey.weather}
+                      fullscreen
+                      allowLookups={false}
+                      replayActive={replayActive}
+                      onReplayClose={() => setReplayActive(false)}
+                    />
+                    <JourneyTopOverlay
+                      route={journey}
+                      replayActive={replayActive}
+                      onToggleReplay={() => setReplayActive((active) => !active)}
+                    />
                     <div className="shared-units" role="group" aria-label="Units">
                       {[['imperial', 'mi'], ['metric', 'km']].map(([id, label]) => (
                         <button key={id} type="button" aria-pressed={units === id} onClick={() => setChosenUnits(id)}>{label}</button>

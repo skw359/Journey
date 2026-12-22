@@ -20,6 +20,7 @@ export default function JourneyStage({
   loading = false,
   sidebarCollapsed = false,
   measureActive = false,
+  replayActive = false,
   hero,
   children,
 }) {
@@ -56,6 +57,7 @@ export default function JourneyStage({
   if (!sidebarCollapsed) classes.push('with-sidebar');
   if (scrolled) classes.push('is-scrolled');
   if (measureActive) classes.push('is-measuring');
+  if (replayActive) classes.push('is-replaying');
 
   return (
     <div ref={stageRef} className={classes.join(' ')} onScroll={handleScroll}>

@@ -1,0 +1,260 @@
+.replay-bar {
+  position: absolute;
+  left: calc(var(--stage-left-inset, 0px) + (100% - var(--stage-left-inset, 0px)) / 2);
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 850;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas:
+    "play stats tools close"
+    "strip strip strip strip";
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  width: min(700px, calc(100% - var(--stage-left-inset, 0px) - 32px));
+  padding: 10px 12px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(15, 15, 15, 0.8);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-family: var(--font-family-sans);
+  animation: replay-bar-in 0.18s ease-out;
+}
+[data-theme="light"] .replay-bar {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  color: var(--text-primary);
+}
+@keyframes replay-bar-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.replay-bar button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.replay-bar button:focus-visible,
+.replay-photo:focus-visible,
+.replay-strip:has(input:focus-visible) {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.replay-play {
+  grid-area: play;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #02d87f;
+  color: #06281a;
+  transition: background-color 0.2s ease;
+}
+.replay-play:hover { background: #2ee699; }
+
+.replay-stats {
+  grid-area: stats;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.replay-stats b,
+.replay-clock {
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.replay-stats b {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+}
+[data-theme="light"] .replay-stats { color: var(--text-secondary); }
+[data-theme="light"] .replay-stats b,
+[data-theme="light"] .replay-clock { color: var(--text-primary); }
+
+.replay-tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.replay-rates {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+}
+[data-theme="light"] .replay-rates { background: rgba(0, 0, 0, 0.06); }
+
+.replay-tool,
+.replay-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.replay-close { grid-area: close; }
+.replay-tool:hover,
+.replay-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+[data-theme="light"] .replay-tool,
+[data-theme="light"] .replay-close { color: var(--text-secondary); }
+[data-theme="light"] .replay-tool:hover,
+[data-theme="light"] .replay-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-primary);
+}
+.replay-tool[aria-pressed="true"],
+.replay-tool[aria-pressed="true"]:hover,
+[data-theme="light"] .replay-tool[aria-pressed="true"] {
+  background: #02d87f;
+  color: #06281a;
+}
+
+.replay-strip {
+  --replay-progress: 0%;
+  grid-area: strip;
+  position: relative;
+  height: 40px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+}
+.replay-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: rgba(255, 255, 255, 0.2);
+}
+[data-theme="light"] .replay-chart { fill: rgba(0, 0, 0, 0.14); }
+.replay-chart.replay-chart-done {
+  fill: #02d87f;
+  clip-path: inset(0 calc(100% - var(--replay-progress)) 0 0);
+}
+.replay-playhead {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--replay-progress);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #fff;
+  pointer-events: none;
+}
+[data-theme="light"] .replay-playhead { background: var(--text-primary); }
+.replay-photo-mark {
+  position: absolute;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.replay-strip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.replay-photo {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 168px;
+  height: 126px;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  background: #2a2f36;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  animation: replay-photo-in 0.25s ease-out;
+}
+.replay-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.replay-photo-video,
+.replay-photo-count {
+  position: absolute;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-family: var(--font-family-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.replay-photo-video { left: 6px; }
+.replay-photo-count { right: 6px; }
+@keyframes replay-photo-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 680px) {
+  .replay-bar {
+    bottom: 16px;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "play stats close"
+      "strip strip strip"
+      "tools tools tools";
+    width: calc(100% - 24px);
+  }
+  .replay-stats { gap: 10px; }
+  .replay-tools { justify-content: space-between; }
+  .replay-tool { height: 34px; min-width: 40px; }
+  .journey-stage.is-replaying .ol-attribution { bottom: 184px; }
+  /* The open list would cover the bar; it comes back when the replay closes. */
+  .full-screen-container:has(.journey-stage.is-replaying) .route-list-container.floating { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-bar,
+  .replay-photo { animation: none; }
+}

@@ -1,8 +1,9 @@
-import { Footprints, Bike, Car, Plane, TrainFront, TrainFrontTunnel, Pencil, Merge, Trash2, Undo2, RotateCcw, Ruler, MapPin, Route, Clock, Gauge, Zap, Sparkles, Share2 } from 'lucide-react';
+import { Footprints, Bike, Car, Plane, TrainFront, TrainFrontTunnel, Pencil, Merge, Trash2, Undo2, RotateCcw, Ruler, MapPin, Route, Clock, Gauge, Zap, Sparkles, Share2, Play } from 'lucide-react';
 import { TravelModeIcon } from './TravelModeBadge';
 import { getTravelModeLabel } from '../utils/travelModes';
 import { useUnits } from '../context/UnitsContext';
 import { formatJourneyDateTime } from '../utils/formatters';
+import { canReplay } from '../utils/replay';
 import AppleLogo from './AppleLogo';
 import './JourneyTopOverlay.css';
 
@@ -46,6 +47,8 @@ export default function JourneyTopOverlay({
   trashNotice,
   measureActive = false,
   onToggleMeasure,
+  replayActive = false,
+  onToggleReplay,
 }) {
   const { convertDistance, convertSpeed, distanceUnit, speedUnit } = useUnits();
   if (!route) return null;
@@ -59,13 +62,27 @@ export default function JourneyTopOverlay({
   const durationStr = route.duration?.replace(/^0h /, '') || '--';
   const dateTimeStr = formatJourneyDateTime(route.startTime, route.endTime);
   const canMeasure = Boolean(onToggleMeasure) && route.coordinates?.length > 1;
+  const showReplay = Boolean(onToggleReplay) && canReplay(route);
 
   return (
     <div className="journey-top-overlay" data-mode={mode}>
       <div className="journey-top-gradient" aria-hidden="true" />
 
-      {(canMeasure || showUndo || onShare || onCombine || onDelete || onRestore || onPermanentDelete) && (
+      {(showReplay || canMeasure || showUndo || onShare || onCombine || onDelete || onRestore || onPermanentDelete) && (
         <div className="journey-top-actions">
+          {showReplay && (
+            <button
+              type="button"
+              className={`jto-icon-btn jto-replay-btn${replayActive ? ' active' : ''}`}
+              onClick={onToggleReplay}
+              title={replayActive ? 'Close replay (Esc)' : 'Replay this journey'}
+              aria-label="Replay"
+              aria-pressed={replayActive}
+            >
+              <Play size={18} />
+              <span className="jto-btn-label">Replay</span>
+            </button>
+          )}
           {canMeasure && (
             <button
               type="button"

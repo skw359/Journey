@@ -165,7 +165,9 @@
   color: var(--text-primary);
 }
 .journey-stage.is-scrolled .journey-scroll-cue,
-.journey-stage.is-measuring .journey-scroll-cue {
+.journey-stage.is-measuring .journey-scroll-cue,
+.journey-stage.is-replaying .journey-scroll-cue,
+.journey-stage.is-replaying .weather-badge.weather-overlay {
   opacity: 0;
   pointer-events: none;
 }

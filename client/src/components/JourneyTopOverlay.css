@@ -351,8 +351,9 @@
 
 .journey-top-actions .jto-icon-btn { padding: 6px 8px; }
 
-.jto-measure-btn { gap: 6px; }
-.jto-measure-btn .jto-btn-label {
+.jto-measure-btn,
+.jto-replay-btn { gap: 6px; }
+.journey-top-actions .jto-btn-label {
   font-family: var(--font-family-sans);
   font-size: 0.8em;
   font-weight: 600;
@@ -371,6 +372,14 @@
   border-color: #f5b820;
   color: #141414;
 }
+.jto-replay-btn.active,
+.jto-replay-btn.active:hover,
+[data-theme="light"] .jto-replay-btn.active,
+[data-theme="light"] .jto-replay-btn.active:hover {
+  background: #02d87f;
+  border-color: #02d87f;
+  color: #06281a;
+}
 .jto-title-edit {
   padding: 6px;
   background: transparent;
@@ -387,10 +396,10 @@
 @media (max-width: 680px) {
   .journey-top-content { padding: 14px 18px 22px; gap: 5px; }
   /* Leave room for the journey actions in the top right corner */
-  .jto-eyebrow { padding-right: 174px; }
+  .jto-eyebrow { padding-right: 214px; }
   .jto-meta { gap: 4px 14px; }
   .jto-meta-item { font-size: 0.95em; }
   .jto-title { font-size: 1.4em; }
   .journey-top-actions { top: 10px; right: 14px; }
-  .jto-measure-btn .jto-btn-label { display: none; }
+  .journey-top-actions .jto-btn-label { display: none; }
 }

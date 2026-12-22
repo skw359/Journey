@@ -162,6 +162,7 @@ Key features:
 ## `SharedJourney` (`/shared/:token`)
 
 - one journey, read-only: the Dashboard's map, stats, charts and photos without editing, building lookups or soundings
+- can be replayed, without photo pop-ups
 - units start as the visitor's own if signed in, otherwise the owner's, with a mi/km switch
 - links are made from the share button on a journey (`components/ShareModal.jsx`) and listed under Settings → Journeys
 
@@ -180,6 +181,7 @@ Key features:
 - `Header`: top navigation, search input, profile menu
 - `Sidebar`: collapsible left panel wrapper
 - `RouteMap`: OpenLayers detail route map with tooltip hover overlays
+- `ReplayBar`: plays a journey back on `RouteMap`, with live stats, a chart to scrub and photo pop-ups
 - `StatsGrid`: primary route metrics
 - `ElevationChart`, `SpeedChart`, `AccelerationChart`: telemetry visualizations
 - `PhotoGallery` + `PhotoViewer`: media upload/view/delete flow
@@ -196,6 +198,12 @@ Key features:
 - simplification for large polylines using Douglas-Peucker (`client/src/utils/simplify.js`)
 - hover segments enabled conditionally by zoom to balance UX/performance
 - map invalidation after sidebar collapse/expand to avoid layout artifacts
+
+Journey replay:
+
+- `client/src/utils/replay.js` turns a journey into a 30 to 60 second timeline, shortening long stops and recording gaps; without usable point times, points are spread evenly from start to end
+- `client/src/utils/routeReplay.js` draws the travelled line, marker and photo pop-up, and moves the camera; each frame updates the map and bar without re-rendering React
+- photos appear at their `takenAt`, otherwise at the nearest point to their location; shared journeys carry neither, so their replays show no photos
 
 `Atlas` journey lines:
 

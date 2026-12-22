@@ -42,6 +42,8 @@
   color: var(--text-primary);
 }
 
+.shared-stage .journey-top-actions { right: 124px; }
+
 .shared-message {
   display: flex;
   flex-direction: column;
@@ -62,4 +64,5 @@
 
 @media (max-width: 680px) {
   .shared-units { top: 10px; right: 14px; }
+  .shared-stage .journey-top-actions { right: 110px; }
 }
