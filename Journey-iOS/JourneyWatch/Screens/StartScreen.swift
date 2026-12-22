@@ -65,6 +65,8 @@ struct StartScreen: View {
 private struct SettingsSheet: View {
     @AppStorage("usePreciseUnits") private var usePreciseUnits = false
     @AppStorage(JourneyRecorder.autoEndKey) private var endsWhenStill = true
+    @AppStorage(DriveMonitor.enabledKey) private var offersDrives = false
+    @AppStorage(DriveMonitor.logKey) private var driveLog = DriveLog()
 
     var body: some View {
         ScrollView {
@@ -74,8 +76,21 @@ private struct SettingsSheet: View {
                         detail: "Display values with two decimal places.")
                 setting("Auto-End When Still", isOn: $endsWhenStill,
                         detail: "End the journey after 60 seconds without moving.")
+                setting("Offer to Record", isOn: $offersDrives,
+                        detail: DriveMonitor.shared.isDenied
+                            ? "Allow Motion & Fitness for Journey in Settings."
+                            : "Ask when you seem to be driving or cycling. Can be 15 minutes or more late.")
+                if offersDrives, !driveLog.lines.isEmpty {
+                    Text(driveLog.lines.joined(separator: "\n"))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.dim)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .padding(.horizontal, 8)
+        }
+        .onChange(of: offersDrives) { _, isOn in
+            if isOn { DriveMonitor.shared.enable() }
         }
     }
 

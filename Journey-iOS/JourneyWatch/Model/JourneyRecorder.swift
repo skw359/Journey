@@ -60,6 +60,7 @@ final class JourneyRecorder: NSObject {
         manager.activityType = .fitness
         manager.headingFilter = 1
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories([DriveMonitor.category])
     }
 
     func prepare() {
@@ -92,6 +93,18 @@ final class JourneyRecorder: NSObject {
         PhoneLink.shared.send(status: "recording_started")
         pushContext(state: "recording")
         WKInterfaceDevice.current().play(.start)
+    }
+
+    /// Starts from a drive offer, once there's a GPS fix.
+    func startWhenReady() async {
+        guard !isRecording, UserDefaults.standard.bool(forKey: Self.hasSeenWelcomeKey) else { return }
+        manager.startUpdatingLocation()
+        let deadline = ContinuousClock.now + .seconds(12)
+        while !hasFix, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        guard hasFix else { return WKInterfaceDevice.current().play(.failure) }
+        start()
     }
 
     func end() {
@@ -329,5 +342,10 @@ extension JourneyRecorder: CLLocationManagerDelegate {
 extension JourneyRecorder: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == DriveMonitor.recordActionID else { return }
+        await startWhenReady()
     }
 }

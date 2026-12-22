@@ -611,6 +611,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Journey;
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Journey uses Health data to save your recorded workouts.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Journey uses your location to record routes and display your current position.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Journey uses motion activity to offer to record when you are driving or cycling.";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.mason.Journey;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -647,6 +648,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Journey;
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Journey uses Health data to save your recorded workouts.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Journey uses your location to record routes and display your current position.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Journey uses motion activity to offer to record when you are driving or cycling.";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.mason.Journey;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				LD_RUNPATH_SEARCH_PATHS = (

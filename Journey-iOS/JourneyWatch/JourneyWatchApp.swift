@@ -19,6 +19,10 @@ struct JourneyWatchApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(recorder: recorder)
+                .task { DriveMonitor.shared.scheduleRefresh() }
+        }
+        .backgroundTask(.appRefresh(DriveMonitor.refreshID)) { [recorder] in
+            await DriveMonitor.shared.check(isRecording: recorder.isRecording)
         }
     }
 }

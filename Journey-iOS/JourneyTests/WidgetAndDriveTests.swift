@@ -1,7 +1,7 @@
 import XCTest
 @testable import Journey
 
-/// What the widgets show.
+/// What the widgets show, and when the watch offers to record.
 @MainActor
 final class WidgetAndDriveTests: XCTestCase {
     private let utc = TimeZone(identifier: "UTC")!
@@ -72,4 +72,31 @@ final class WidgetAndDriveTests: XCTestCase {
     }
 
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    private func trip(_ samples: [(Double, DriveDetector.Motion)]) -> DriveDetector.Trip? {
+        DriveDetector.currentTrip(in: samples.map {
+            DriveDetector.Sample(start: now - $0.0 * 60, motion: $0.1)
+        }, at: now)
+    }
+
+    func testASustainedDriveIsATrip() {
+        XCTAssertEqual(trip([(10, .driving)])?.motion, .driving)
+        XCTAssertNil(trip([(2, .driving)]))
+    }
+
+    func testAShortStopKeepsTheTripAndALongOneEndsIt() {
+        XCTAssertEqual(trip([(20, .driving), (8, .still), (6, .driving)])?.start, now - 20 * 60)
+        XCTAssertNil(trip([(20, .driving), (8, .still)]))
+    }
+
+    func testWalkingEndsTheTrip() {
+        XCTAssertNil(trip([(10, .driving), (1, .onFoot)]))
+    }
+
+    func testATripIsOfferedOnce() throws {
+        let drive = try XCTUnwrap(trip([(10, .driving)]))
+        XCTAssertTrue(DriveDetector.isNew(drive, lastHandled: nil))
+        XCTAssertFalse(DriveDetector.isNew(drive, lastHandled: now - 5 * 60))
+        XCTAssertTrue(DriveDetector.isNew(drive, lastHandled: now - 60 * 60))
+    }
 }
