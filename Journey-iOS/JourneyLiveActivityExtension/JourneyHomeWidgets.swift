@@ -256,10 +256,11 @@ private struct StartJourneyView: View {
     /// "42s" in the first minute, then "1m" or "1h 4m". Keeps itself up to date.
     private func elapsedTime(since startedAt: Date) -> Text {
         let isFirstMinute = entry.date.timeIntervalSince(startedAt) < 60
+        let units: Set<Duration.UnitsFormatStyle.Unit> = isFirstMinute ? [.seconds] : [.hours, .minutes]
         return Text(
             TimeDataSource<Date>.durationOffset(to: startedAt),
             format: .units(
-                allowed: isFirstMinute ? [.seconds] : [.hours, .minutes],
+                allowed: units,
                 width: .narrow,
                 fractionalPart: .hide(rounded: .down)
             )
