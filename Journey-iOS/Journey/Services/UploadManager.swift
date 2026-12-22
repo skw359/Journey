@@ -52,6 +52,9 @@ final class UploadManager {
             queue.removeAll { $0.id == item.id }
             saveQueue()
 
+            // So the widgets include the new journey, even if it uploaded in the background.
+            if response.saved == true { _ = try? await JourneyCatalog.shared.journeys(maxAge: 0) }
+
             return response.saved ?? false
         } catch {
             if let idx = queue.firstIndex(where: { $0.id == item.id }) {

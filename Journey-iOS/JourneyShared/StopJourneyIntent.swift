@@ -1,5 +1,5 @@
-// Siri and Shortcuts action that stops the recording journey and saves it, the same way the
-// Stop button does.
+// Stops and saves the recording journey for Siri, Shortcuts and the Start widget, the same way
+// the Stop button does. Shared so the widget can name it.
 
 import AppIntents
 import Foundation
@@ -14,6 +14,12 @@ struct StopJourneyIntent: AppIntent, LiveActivityIntent {
     /// Stopping needs nothing that only the open app can do.
     static let supportedModes: IntentModes = .background
 
+#if WIDGET_EXTENSION
+    // Never runs here: the system performs a LiveActivityIntent in the app's process.
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        .result(dialog: "")
+    }
+#else
     @Dependency private var locationService: LocationService
     @Dependency private var journeyFinisher: JourneyFinisher
 
@@ -45,6 +51,7 @@ struct StopJourneyIntent: AppIntent, LiveActivityIntent {
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))
         return "\(distance) in \(time)"
     }
+#endif
 }
 
 enum StopJourneyError: Error, CustomLocalizedStringResourceConvertible {

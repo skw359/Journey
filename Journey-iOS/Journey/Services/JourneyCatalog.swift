@@ -4,6 +4,7 @@
 import AppIntents
 import CryptoKit
 import Foundation
+import WidgetKit
 
 @Observable
 final class JourneyCatalog {
@@ -39,6 +40,7 @@ final class JourneyCatalog {
         onFetch: @escaping ([JourneySummary], String) -> Void = { journeys, account in
             JourneySpotlight.shared.reconcile(journeys, account: account)
             JourneyShortcuts.updateAppShortcutParameters()
+            JourneyWidgets.update(journeys)
         }
     ) {
         self.api = api
@@ -121,6 +123,65 @@ final class JourneyCatalog {
             onFetch(journeys, cache.account)
         }
         if announce { revision += 1 }
+    }
+}
+
+/// Keeps the widgets' copy of the journey list current.
+enum JourneyWidgets {
+    static func update(_ journeys: [JourneySummary]) {
+        let entries = journeys.compactMap { journey in
+            journey.startDate.map {
+                JourneySnapshot.Entry(id: journey.id, name: journey.displayName, start: $0,
+                                      miles: journey.distanceMiles ?? 0)
+            }
+        }
+        save(JourneySnapshot(useMetric: useMetric, journeys: entries))
+    }
+
+    static func updateUnits() {
+        guard var snapshot = JourneySnapshot.load() else { return }
+        snapshot.useMetric = useMetric
+        save(snapshot)
+    }
+
+    /// Switches the Start widget between Start and Stop.
+    static func recordingChanged(startedAt: Date?) {
+        guard startedAt != RecordingStatus.startedAt else { return }
+        RecordingStatus.startedAt = startedAt
+        RecordingStatus.distanceText = startedAt.map { _ in
+            RecordingStatus.formatDistance(miles: 0, useMetric: useMetric)
+        }
+        reloadStartWidget()
+    }
+
+    /// iOS allows about 40 to 70 background reloads a day, so they get rarer as the trip gets longer.
+    static func distanceChanged(miles: Double, elapsed: TimeInterval, immediately: Bool = false) {
+        let interval = min(max(elapsed / 10, 60), 15 * 60)
+        guard immediately || Date().timeIntervalSince(lastStartWidgetReload) >= interval else { return }
+        let text = RecordingStatus.formatDistance(miles: miles, useMetric: useMetric)
+        guard text != RecordingStatus.distanceText else { return }
+        RecordingStatus.distanceText = text
+        reloadStartWidget()
+    }
+
+    private static var lastStartWidgetReload = Date.distantPast
+
+    private static func reloadStartWidget() {
+        lastStartWidgetReload = Date()
+        WidgetCenter.shared.reloadTimelines(ofKind: RecordingStatus.widgetKind)
+    }
+
+    static func clear() {
+        JourneySnapshot.clear()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private static var useMetric: Bool { UserDefaults.standard.bool(forKey: AppConstants.useMetricUnitsKey) }
+
+    private static func save(_ snapshot: JourneySnapshot) {
+        guard snapshot != JourneySnapshot.load() else { return }
+        snapshot.save()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

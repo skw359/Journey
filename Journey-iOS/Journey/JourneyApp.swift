@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct JourneyApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppConstants.useMetricUnitsKey) private var useMetricUnits = false
     @State private var pairingManager = PairingManager()
     @State private var locationService: LocationService
     @State private var uploadManager: UploadManager
@@ -13,6 +14,8 @@ struct JourneyApp: App {
 
     init() {
         KeychainHelper.upgradeAccessibility(key: AppConstants.keychainTokenKey)
+        // Nothing is recording at launch; a trip cut short would otherwise leave the widget on Stop.
+        JourneyWidgets.recordingChanged(startedAt: nil)
         let locationService = LocationService()
         _locationService = State(initialValue: locationService)
         let uploadManager = UploadManager()
@@ -45,6 +48,10 @@ struct JourneyApp: App {
                 .environment(uploadManager)
                 .environment(journeyFinisher)
                 .environment(navigator)
+                .onOpenURL { url in
+                    if let id = JourneySnapshot.journeyID(from: url) { navigator.open(journeyID: id) }
+                }
+                .onChange(of: useMetricUnits) { JourneyWidgets.updateUnits() }
                 .onAppear {
                     VideoUploadQueue.shared.removeOrphans()
                     // Nothing is recording at launch, so leftover CSVs are interrupted trips; header-only ones are discarded.
@@ -64,6 +71,8 @@ struct JourneyApp: App {
                         UploadBackgroundTime.shared.appDidBecomeActive()
                         VideoUploadQueue.shared.appDidBecomeActive()
                         Task { await uploadManager.retryPending() }
+                        // Picks up changes made on the web, for the widgets.
+                        Task { _ = try? await JourneyCatalog.shared.journeys() }
                     default:
                         break
                     }

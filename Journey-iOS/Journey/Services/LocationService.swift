@@ -151,6 +151,7 @@ final class LocationService: NSObject {
         locationManager.startUpdatingLocation()
         try? fileHandle?.synchronize()
         refreshElapsedTime()
+        JourneyWidgets.distanceChanged(miles: distanceMiles, elapsed: duration, immediately: true)
     }
 
     func appDidBecomeActive() {
@@ -197,6 +198,7 @@ final class LocationService: NSObject {
         pointCount = 0
         writeCounter = 0
         recordingStartTime = Date()
+        JourneyWidgets.recordingChanged(startedAt: recordingStartTime)
         duration = 0
         totalSeconds = 0
         distanceMeters = 0
@@ -277,6 +279,7 @@ final class LocationService: NSObject {
 
         isRecording = false
         recordingStartTime = nil
+        JourneyWidgets.recordingChanged(startedAt: nil)
         duration = 0
         totalSeconds = 0
         pointCount = 0
@@ -479,6 +482,7 @@ extension LocationService: CLLocationManagerDelegate {
                 writeCSV(loc)
                 routeCoordinates.append(loc.coordinate)
             }
+            JourneyWidgets.distanceChanged(miles: distanceMiles, elapsed: duration)
 
             if let recordingStartTime {
                 liveActivityManager.update(

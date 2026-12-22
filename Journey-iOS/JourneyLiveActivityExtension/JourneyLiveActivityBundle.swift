@@ -5,5 +5,8 @@ import SwiftUI
 struct JourneyLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         JourneyLiveActivityWidget()
+        ThisWeekWidget()
+        OnThisDayWidget()
+        StartJourneyWidget()
     }
 }

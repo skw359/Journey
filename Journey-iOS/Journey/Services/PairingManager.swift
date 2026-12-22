@@ -71,6 +71,7 @@ final class PairingManager {
     private static func forgetAccountData() {
         JourneyCatalog.shared.reset()
         JourneySpotlight.shared.removeAll()
+        JourneyWidgets.clear()
     }
 
     func checkServerReachability() async {
