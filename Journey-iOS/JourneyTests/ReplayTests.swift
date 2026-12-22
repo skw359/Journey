@@ -71,6 +71,77 @@ final class ReplayTests: XCTestCase {
         XCTAssertEqual(timeline.sample(at: timeline.duration).lineFraction, 1, accuracy: 1e-9)
     }
 
+    // A track through (east, north) meters near the equator, a point every 10 seconds.
+    private func path(_ places: [(Double, Double)]) throws -> ReplayTimeline {
+        try XCTUnwrap(ReplayTimeline(
+            coordinates: places.map { CLLocationCoordinate2D(latitude: $0.1 / 111_320, longitude: $0.0 / 111_320) },
+            timesMs: places.indices.map { (start + Double($0) * 10) * 1000 }
+        ))
+    }
+
+    private func leg(_ from: (Double, Double), _ to: (Double, Double), _ count: Int) -> [(Double, Double)] {
+        (0..<count).map { i in
+            let share = Double(i) / Double(count)
+            return (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share)
+        }
+    }
+
+    // Expected values come from buildHeadings in client/src/utils/replay.js.
+    func testTheCameraHeadingMatchesTheWebReplay() throws {
+        let corner = try path(leg((0, 0), (0, 20_000), 100) + leg((0, 20_000), (20_000, 20_000), 101))
+        for (share, heading) in [(0, 0), (0.25, 0), (0.45, 5.081), (0.5, 44.869), (0.55, 84.849), (1, 90)] {
+            XCTAssertEqual(corner.headings.heading(at: corner.duration * share), heading, accuracy: 0.05)
+        }
+        let south = try path(leg((0, 0), (4000, -20_000), 100) + leg((4000, -20_000), (0, -40_000), 101))
+        for (share, heading) in [(0, 168.69), (0.45, 170.1), (0.5, 179.97), (0.55, 189.883), (1, 191.31)] {
+            XCTAssertEqual(south.headings.heading(at: south.duration * share), heading, accuracy: 0.05)
+        }
+    }
+
+    func testTheCameraStaysSteadyThroughStopsAndLaps() throws {
+        let wandering = (0..<120).map { (10_000 + Double($0 % 3) * 8, Double($0 % 5) * 6) }
+        let stop = try path(leg((0, 0), (10_000, 0), 100) + wandering + leg((10_000, 0), (20_000, 0), 100))
+        let laps = try path((0..<1500).map { (sin(Double($0) / 8) * 64, cos(Double($0) / 8) * 64) })
+        for step in 1...300 {
+            XCTAssertEqual(stop.headings.heading(at: Double(step) * 0.1), 90, accuracy: 5)
+            let turn = laps.headings.heading(at: Double(step) * 0.2) - laps.headings.heading(at: Double(step) * 0.2 - 0.1)
+            XCTAssertLessThanOrEqual(abs(turn), 9)
+        }
+        let still = try path([(0, 0), (0, 0), (0, 0)])
+        XCTAssertEqual(still.headings.heading(at: still.duration), 0)
+    }
+
+    func testTheCameraFliesBehindTheMarker() throws {
+        let timeline = try drive(361)
+        let sample = timeline.sample(at: timeline.duration / 2)
+        let centered = ReplayFlightCamera(following: sample, in: timeline, drop: 0)
+        XCTAssertEqual(centered.center.x, sample.point.x, accuracy: 1)
+        XCTAssertEqual(centered.center.y, sample.point.y, accuracy: 1)
+        XCTAssertEqual(centered.heading, 0, accuracy: 0.01)
+        // 40 km in 45 seconds, nine seconds away.
+        XCTAssertEqual(centered.meters, 8000, accuracy: 100)
+
+        // Map points run south, so looking ahead of a marker heading north lowers y.
+        XCTAssertLessThan(ReplayFlightCamera(following: sample, in: timeline, drop: 0.1).center.y, sample.point.y)
+        XCTAssertGreaterThan(ReplayFlightCamera(following: sample, in: timeline, drop: -0.1).center.y, sample.point.y)
+
+        let walk = try path(leg((0, 0), (0, 300), 30))
+        XCTAssertEqual(ReplayFlightCamera(following: walk.sample(at: 0), in: walk, drop: 0).meters, 900)
+    }
+
+    func testTheCameraTurnsTheShortWayAndSettles() throws {
+        let point = try drive(2).points[0]
+        let target = ReplayFlightCamera(center: point, meters: 1000, pitch: 60, heading: 10)
+        var camera = ReplayFlightCamera(center: point, meters: 100_000, pitch: 0, heading: 350)
+        let first = camera.eased(toward: target, over: 0.1)
+        XCTAssertGreaterThan(first.heading, 350)
+        XCTAssertLessThan(first.meters, 100_000)
+        for _ in 0..<600 { camera = camera.eased(toward: target, over: 1.0 / 60) }
+        XCTAssertEqual(camera.mapCamera.heading, 10, accuracy: 0.01)
+        XCTAssertEqual(camera.meters, 1000, accuracy: 0.1)
+        XCTAssertEqual(camera.pitch, 60, accuracy: 0.01)
+    }
+
     func testMissingTimesAreSpreadFromStartToEnd() throws {
         let from = Date(timeIntervalSince1970: start)
         for times in [[], [1, 2], Array(repeating: start * 1000, count: 11)] as [[Double]] {

@@ -13,6 +13,7 @@ struct ReplayMapView: UIViewRepresentable {
     let moment: ReplayMoment?
     let isPlaying: Bool
     let camera: ReplayCamera
+    let isTilted: Bool
     let insets: UIEdgeInsets
     let reduceMotion: Bool
     let onUserGesture: () -> Void
@@ -23,6 +24,7 @@ struct ReplayMapView: UIViewRepresentable {
         mapView.delegate = context.coordinator
         mapView.isRotateEnabled = false
         mapView.isPitchEnabled = false
+        mapView.showsCompass = false
         mapView.overrideUserInterfaceStyle = .dark
         mapView.insetsLayoutMarginsFromSafeArea = false
         mapView.layoutMargins = .zero
@@ -34,7 +36,8 @@ struct ReplayMapView: UIViewRepresentable {
         mapView.onResize = { [weak coordinator] mapView in coordinator?.update(mapView) }
         let gestures: [UIGestureRecognizer] = [
             UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.userMovedMap(_:))),
-            UIPinchGestureRecognizer(target: coordinator, action: #selector(Coordinator.userMovedMap(_:)))
+            UIPinchGestureRecognizer(target: coordinator, action: #selector(Coordinator.userMovedMap(_:))),
+            UIRotationGestureRecognizer(target: coordinator, action: #selector(Coordinator.userMovedMap(_:)))
         ]
         for gesture in gestures {
             gesture.delegate = coordinator
@@ -57,6 +60,8 @@ struct ReplayMapView: UIViewRepresentable {
         // Following shows about this fraction of the journey at a time.
         private static let followShare = 1.0 / 6
         private static let closestViewMeters = 600.0
+        // In 3D the marker sits lower, leaving more of the road ahead in view.
+        private static let lookAheadShare = 0.15
 
         var parent: ReplayMapView
         private var timeline: ReplayTimeline?
@@ -72,6 +77,9 @@ struct ReplayMapView: UIViewRepresentable {
         private var insets: UIEdgeInsets = .zero
         private var followRect: MKMapRect?
         private var followedPoint: MKMapPoint?
+        private var isTilted = false
+        private var wasPlaying = false
+        private var flight: ReplayFlightCamera?
 
         init(parent: ReplayMapView) {
             self.parent = parent
@@ -79,7 +87,7 @@ struct ReplayMapView: UIViewRepresentable {
 
         func update(_ mapView: MKMapView) {
             guard mapView.bounds.width > 1, mapView.bounds.height > 1 else { return }
-            insets = clearInsets(in: mapView.bounds.size)
+            insets = clearInsets(parent.insets, in: mapView.bounds.size)
             if parent.timeline !== timeline { showRoute(on: mapView) }
             marker.coordinate = parent.sample.point.coordinate
             drawTravelledLine()
@@ -88,8 +96,8 @@ struct ReplayMapView: UIViewRepresentable {
         }
 
         // A phone on its side is too short for the full insets.
-        private func clearInsets(in size: CGSize) -> UIEdgeInsets {
-            var insets = parent.insets
+        private func clearInsets(_ wanted: UIEdgeInsets, in size: CGSize) -> UIEdgeInsets {
+            var insets = wanted
             let most = size.height * 0.7
             if insets.top + insets.bottom > most {
                 let scale = most / (insets.top + insets.bottom)
@@ -144,25 +152,89 @@ struct ReplayMapView: UIViewRepresentable {
         }
 
         private func moveCamera(of mapView: MKMapView) {
-            let isNewCamera = parent.camera != lastCamera
+            let isNewCamera = parent.camera != lastCamera || parent.isTilted != isTilted
+            if parent.isTilted != isTilted { setTilted(parent.isTilted, on: mapView) }
             switch parent.camera {
             case .wholeRoute:
                 let size = mapView.bounds.size
                 if isNewCamera || size != lastFitSize || insets != lastFitInsets {
-                    mapView.setVisibleMapRect(
-                        wholeRouteRect,
-                        edgePadding: insets,
-                        animated: isNewCamera && lastCamera != nil && !parent.reduceMotion
-                    )
+                    showWholeRoute(on: mapView, animated: isNewCamera && lastCamera != nil && !parent.reduceMotion)
                     lastFitSize = size
                     lastFitInsets = insets
                 }
             case .follow:
-                follow(on: mapView, isNewCamera: isNewCamera)
+                if isTilted {
+                    fly(on: mapView, isNewCamera: isNewCamera)
+                } else {
+                    follow(on: mapView, isNewCamera: isNewCamera)
+                }
             case .free:
                 break
             }
             lastCamera = parent.camera
+            wasPlaying = parent.isPlaying
+        }
+
+        // The map ignores a camera's pitch and heading unless these are on.
+        private func setTilted(_ tilted: Bool, on mapView: MKMapView) {
+            isTilted = tilted
+            if !tilted { mapView.camera = turned(mapView.camera, pitch: 0) }
+            mapView.isPitchEnabled = tilted
+            mapView.isRotateEnabled = tilted
+        }
+
+        private func turned(_ camera: MKMapCamera, pitch: Double) -> MKMapCamera {
+            MKMapCamera(
+                lookingAtCenter: camera.centerCoordinate,
+                fromDistance: camera.centerCoordinateDistance,
+                pitch: CGFloat(pitch),
+                heading: 0
+            )
+        }
+
+        private func showWholeRoute(on mapView: MKMapView, animated: Bool) {
+            guard isTilted else {
+                mapView.setVisibleMapRect(wholeRouteRect, edgePadding: insets, animated: animated)
+                return
+            }
+            // Fit the route looking straight down, then tilt from that distance.
+            let before = ReplayFlightCamera(mapView.camera).mapCamera
+            mapView.camera = turned(mapView.camera, pitch: 0)
+            mapView.setVisibleMapRect(wholeRouteRect, edgePadding: insets, animated: false)
+            let overview = turned(mapView.camera, pitch: ReplayFlightCamera.overviewPitch)
+            if animated { mapView.camera = before }
+            mapView.setCamera(overview, animated: animated)
+        }
+
+        private func fly(on mapView: MKMapView, isNewCamera: Bool) {
+            let point = parent.sample.point
+            let now = CACurrentMediaTime()
+            let wait = isNewCamera ? 1.0 / 60 : now - lastCameraMove
+            lastCameraMove = now
+            let size = mapView.bounds.size
+            if !isNewCamera, size == lastFitSize, let followedPoint, followedPoint.x == point.x, followedPoint.y == point.y {
+                return
+            }
+            followedPoint = point
+            lastFitSize = size
+
+            var wanted = parent.insets
+            wanted.top += size.height * Self.lookAheadShare
+            let clear = clearInsets(wanted, in: size)
+            let target = ReplayFlightCamera(
+                following: parent.sample,
+                in: parent.timeline,
+                drop: Double((clear.top - clear.bottom) / 2 / size.height)
+            )
+            guard parent.isPlaying, lastCamera != nil else {
+                flight = target
+                mapView.setCamera(target.mapCamera, animated: (isNewCamera || wasPlaying) && lastCamera != nil)
+                return
+            }
+            let from = (isNewCamera ? nil : flight) ?? ReplayFlightCamera(mapView.camera)
+            let next = from.eased(toward: target, over: wait)
+            flight = next
+            mapView.camera = next.mapCamera
         }
 
         private var wholeRouteRect: MKMapRect {

@@ -10,6 +10,8 @@ struct ReplayScreen: View {
 
     @State private var player: ReplayPlayer?
     @State private var camera = ReplayCamera.wholeRoute
+    @State private var isTilted = false
+    @AppStorage(AppConstants.replayIn3DKey) private var prefers3D = false
     @State private var panelHeight: CGFloat = 180
     @State private var viewerItem: ViewerItem?
     @Environment(\.dismiss) private var dismiss
@@ -34,6 +36,7 @@ struct ReplayScreen: View {
                     ReplayMapLayer(
                         player: player,
                         camera: camera,
+                        isTilted: isTilted,
                         insets: UIEdgeInsets(
                             top: safeArea.top + 76,
                             left: 40,
@@ -111,15 +114,42 @@ struct ReplayScreen: View {
                 .shadow(color: .black.opacity(0.6), radius: 6)
 
             Spacer(minLength: 0)
+
+            if player != nil {
+                Button(action: toggle3D) {
+                    Text("3D")
+                        .font(.montserrat(size: 13, weight: .bold))
+                        .foregroundStyle(isTilted ? AppConstants.journeyGreen : .white)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("3D view")
+                .accessibilityAddTraits(isTilted ? .isSelected : [])
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 6)
+    }
+
+    private func toggle3D() {
+        isTilted.toggle()
+        prefers3D = isTilted
+        if reduceMotion || (!isTilted && camera == .free) {
+            camera = .wholeRoute
+        } else if isTilted {
+            camera = .follow
+        }
     }
 
     // The loaded detail is a 200-point preview; start with it and swap in the finer track.
     private func start() async {
         guard player == nil, let timeline = ReplayTimeline(detail: detail) else { return }
         let player = ReplayPlayer(timeline: timeline, photos: photos)
+        if prefers3D, !reduceMotion {
+            isTilted = true
+            camera = .follow
+        }
         self.player = player
         if !reduceMotion { player.play() }
 
@@ -133,6 +163,7 @@ struct ReplayScreen: View {
 private struct ReplayMapLayer: View {
     let player: ReplayPlayer
     let camera: ReplayCamera
+    let isTilted: Bool
     let insets: UIEdgeInsets
     let reduceMotion: Bool
     let onUserGesture: () -> Void
@@ -145,6 +176,7 @@ private struct ReplayMapLayer: View {
             moment: player.moment,
             isPlaying: player.isPlaying,
             camera: camera,
+            isTilted: isTilted,
             insets: insets,
             reduceMotion: reduceMotion,
             onUserGesture: onUserGesture,

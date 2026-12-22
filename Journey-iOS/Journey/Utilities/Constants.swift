@@ -46,4 +46,5 @@ enum AppConstants {
     static let useMetricUnitsKey = "useMetricUnits"
     static let hasCompletedPairingKey = "hasCompletedPairing"
     static let yearReviewSoundKey = "yearReviewSound"
+    static let replayIn3DKey = "replayIn3D"
 }

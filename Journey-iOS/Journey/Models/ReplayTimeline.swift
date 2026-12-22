@@ -4,6 +4,7 @@ import Foundation
 import MapKit
 
 struct ReplaySample {
+    let elapsed: TimeInterval
     let point: MKMapPoint
     let time: TimeInterval
     let miles: Double
@@ -47,6 +48,7 @@ final class ReplayTimeline {
     private let lineFractions: [Double]
     private let elevations: [Double?]
     private let speeds: [Double?]
+    private(set) lazy var headings = ReplayHeadings(timeline: self)
 
     var hasElevation: Bool { !elevations.isEmpty }
     var hasSpeed: Bool { !speeds.isEmpty }
@@ -100,6 +102,7 @@ final class ReplayTimeline {
     func sample(at elapsed: TimeInterval) -> ReplaySample {
         let (i, f) = Self.locate(elapsed, in: elapsedTimes)
         return ReplaySample(
+            elapsed: elapsed,
             point: MKMapPoint(
                 x: Self.mix(points[i].x, points[i + 1].x, f),
                 y: Self.mix(points[i].y, points[i + 1].y, f)
