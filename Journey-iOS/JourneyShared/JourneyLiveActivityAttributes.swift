@@ -7,7 +7,8 @@ nonisolated struct JourneyLiveActivityAttributes: ActivityAttributes {
         var distanceMiles: Double
         var speedMph: Double
         var pointCount: Int
-        var statusText: String
+        /// Only set when there is something to say beyond "recording", such as waiting for GPS.
+        var statusText: String?
     }
 
     var journeyName: String

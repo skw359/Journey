@@ -23,7 +23,7 @@ final class LiveActivityManager {
             distanceMiles: 0,
             speedMph: 0,
             pointCount: 0,
-            statusText: gpsConnected ? "Recording journey" : "Waiting for GPS"
+            statusText: gpsConnected ? nil : "Waiting for GPS"
         )
 
         syncCurrentActivityIfNeeded()
@@ -65,7 +65,7 @@ final class LiveActivityManager {
             distanceMiles: distanceMiles,
             speedMph: speedMph,
             pointCount: pointCount,
-            statusText: gpsConnected ? "Recording journey" : "Waiting for GPS"
+            statusText: gpsConnected ? nil : "Waiting for GPS"
         )
 
         guard shouldSendUpdate(nextState) else { return }

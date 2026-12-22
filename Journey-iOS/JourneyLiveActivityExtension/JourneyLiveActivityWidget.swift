@@ -40,10 +40,12 @@ struct JourneyLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 10) {
-                        Text(context.state.statusText)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .lineLimit(1)
+                        if let statusText = context.state.statusText {
+                            Text(statusText)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.9))
+                                .lineLimit(1)
+                        }
                         Spacer()
                         Text("\(context.state.pointCount) pts")
                             .font(.system(size: 13, weight: .semibold))
@@ -71,14 +73,16 @@ struct JourneyLiveActivityWidget: Widget {
         for context: ActivityViewContext<JourneyLiveActivityAttributes>
     ) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
+            HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Journey")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(accent)
-                    Text(context.state.statusText)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
+                    if let statusText = context.state.statusText {
+                        Text(statusText)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
                 }
                 Spacer()
                 Text(timerInterval: context.state.startedAt...Date(), countsDown: false)
