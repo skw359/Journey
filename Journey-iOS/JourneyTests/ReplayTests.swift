@@ -99,7 +99,9 @@ final class ReplayTests: XCTestCase {
     }
 
     func testTheCameraStaysSteadyThroughStopsAndLaps() throws {
-        let wandering = (0..<120).map { (10_000 + Double($0 % 3) * 8, Double($0 % 5) * 6) }
+        let wandering = (0..<120).map { (step: Int) -> (Double, Double) in
+            (10_000 + Double(step % 3) * 8, Double(step % 5) * 6)
+        }
         let stop = try path(leg((0, 0), (10_000, 0), 100) + wandering + leg((10_000, 0), (20_000, 0), 100))
         let laps = try path((0..<1500).map { (sin(Double($0) / 8) * 64, cos(Double($0) / 8) * 64) })
         for step in 1...300 {

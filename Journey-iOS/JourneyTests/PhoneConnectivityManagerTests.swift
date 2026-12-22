@@ -101,7 +101,8 @@ private final class StubServer: URLProtocol {
     override func stopLoading() {}
 
     override func startLoading() {
-        Self.uploads.append(Self.body(of: request))
+        // The app also refreshes its journey list after an upload.
+        if request.url?.path == "/upload" { Self.uploads.append(Self.body(of: request)) }
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(#"{"accepted":true,"saved":true}"#.utf8))
