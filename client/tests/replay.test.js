@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 
 register('./resolve-ol.mjs', import.meta.url);
-const { buildTimeline, canReplay, momentAt, photoMoments } = await import('../src/utils/replay.js');
+const { buildHeadings, buildTimeline, canReplay, keptUpTo, momentAt, photoMoments, thinTrack } = await import('../src/utils/replay.js');
 
 const START = Date.parse('2026-06-01T15:00:00Z');
 const MINUTE = 60_000;
@@ -177,4 +177,68 @@ test('only journeys with a line can be replayed', () => {
   assert.equal(canReplay(null), false);
   assert.equal(canReplay({ coordinates: [[40, -74]] }), false);
   assert.equal(canReplay({ coordinates: [[40, -74], [40, -73]] }), true);
+});
+
+// A track through [east, north] metres near the equator, a point every 10 seconds.
+function path(points) {
+  return {
+    coordinates: points.map(([east, north]) => [north / 111_320, east / 111_320]),
+    profileTimeMs: points.map((_, i) => START + i * 10_000),
+  };
+}
+
+const leg = (from, to, count) => Array.from({ length: count }, (_, i) => [
+  from[0] + ((to[0] - from[0]) * i) / count,
+  from[1] + ((to[1] - from[1]) * i) / count,
+]);
+
+const turnsBetweenFrames = (heading, duration) => {
+  let most = 0;
+  for (let ms = 100; ms <= duration; ms += 100) most = Math.max(most, Math.abs(heading(ms) - heading(ms - 100)));
+  return most;
+};
+
+test('the camera heading follows the direction of travel and turns gradually', () => {
+  const timeline = buildTimeline(path([...leg([0, 0], [0, 20_000], 100), ...leg([0, 20_000], [20_000, 20_000], 101)]));
+  const heading = buildHeadings(timeline);
+  close(heading(0), 0, 0.5, 'north');
+  close(heading(timeline.duration), 90, 0.5, 'east');
+  close(heading(timeline.duration / 2), 45, 8, 'mid-turn');
+  assert.ok(turnsBetweenFrames(heading, timeline.duration) < 9);
+});
+
+test('turning past south does not spin the camera the long way round', () => {
+  const timeline = buildTimeline(path([...leg([0, 0], [4000, -20_000], 100), ...leg([4000, -20_000], [0, -40_000], 101)]));
+  const heading = buildHeadings(timeline);
+  close(heading(timeline.duration) - heading(0), 22.6, 1);
+});
+
+test('a stop with wandering GPS holds the heading', () => {
+  const stop = Array.from({ length: 120 }, (_, i) => [10_000 + (i % 3) * 8, (i % 5) * 6]);
+  const timeline = buildTimeline(path([...leg([0, 0], [10_000, 0], 100), ...stop, ...leg([10_000, 0], [20_000, 0], 100)]));
+  const heading = buildHeadings(timeline);
+  for (let ms = 0; ms <= timeline.duration; ms += 100) close(heading(ms), 90, 5, `at ${ms}`);
+});
+
+test('running laps does not whirl the camera', () => {
+  const laps = Array.from({ length: 1500 }, (_, i) => [Math.sin(i / 8) * 64, Math.cos(i / 8) * 64]);
+  const timeline = buildTimeline(path(laps));
+  assert.ok(turnsBetweenFrames(buildHeadings(timeline), timeline.duration) <= 9);
+});
+
+test('a journey that never moves still has a heading', () => {
+  const timeline = buildTimeline(path([[0, 0], [0, 0], [0, 0]]));
+  assert.equal(buildHeadings(timeline)(timeline.duration), 0);
+});
+
+test('thinning keeps both ends and spaces out the rest', () => {
+  const { track } = buildTimeline(drive(101));
+  const { flat, indices } = thinTrack(track, 500);
+  assert.equal(indices[0], 0);
+  assert.equal(indices.at(-1), 100);
+  assert.equal(flat.length, indices.length * 2);
+  assert.ok(indices.length > 10 && indices.length < 50);
+  assert.equal(keptUpTo(indices, 0), 1);
+  assert.equal(keptUpTo(indices, indices[3]), 4);
+  assert.equal(keptUpTo(indices, 100), indices.length);
 });

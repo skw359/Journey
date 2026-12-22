@@ -19,6 +19,11 @@ const PHOTO_GRACE_MS = 10 * 60_000;
 const PHOTO_MAX_DISTANCE_M = 1600;
 const PHOTO_GROUP_MS = 1500;
 
+const HEADING_STEP_MS = 100;
+const HEADING_REACH_STEPS = 12;
+const HEADING_BLUR_STEPS = 12;
+const MAX_TURN_PER_STEP = 9;
+
 const lerp = (a, b, f) => a + (b - a) * f;
 
 function finiteSeries(series, n) {
@@ -128,6 +133,7 @@ export function buildTimeline(route) {
   const at = (ms) => {
     const { i, f } = locate(elapsed, ms);
     return {
+      elapsed: ms,
       index: i,
       x: lerp(xs[i], xs[i + 1], f),
       y: lerp(ys[i], ys[i + 1], f),
@@ -154,6 +160,81 @@ export function buildTimeline(route) {
     elapsed,
     at,
     elapsedAt,
+  };
+}
+
+// Skips points closer than `gap` to the last one kept, so long tracks stay cheap to draw.
+export function thinTrack({ n, xs, ys }, gap) {
+  const flat = [xs[0], ys[0]];
+  const indices = [0];
+  for (let i = 1; i < n; i++) {
+    const last = flat.length - 2;
+    if (i < n - 1 && Math.hypot(xs[i] - flat[last], ys[i] - flat[last + 1]) < gap) continue;
+    flat.push(xs[i], ys[i]);
+    indices.push(i);
+  }
+  return { flat, indices };
+}
+
+export function keptUpTo(indices, index) {
+  let lo = 0;
+  let hi = indices.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (indices[mid] <= index) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export function trackLength({ n, xs, ys }) {
+  let length = 0;
+  for (let i = 1; i < n; i++) length += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+  return length;
+}
+
+function blur(values, reach) {
+  const last = values.length - 1;
+  return values.map((_, i) => {
+    let sum = 0;
+    for (let j = i - reach; j <= i + reach; j++) sum += values[Math.min(last, Math.max(0, j))];
+    return sum / (reach * 2 + 1);
+  });
+}
+
+function smoothHeadings(places, reach, minMove) {
+  const last = places.length - 1;
+  const headings = [];
+  let heading = null;
+  for (let i = 0; i <= last; i++) {
+    const a = places[Math.max(0, i - reach)];
+    const b = places[Math.min(last, i + reach)];
+    if (Math.hypot(b.x - a.x, b.y - a.y) >= minMove) {
+      const next = Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI;
+      if (heading === null) headings.fill(next);
+      // Unwrapped, so turning past north doesn't spin the long way round.
+      heading = heading === null ? next : heading + ((((next - heading) % 360) + 540) % 360) - 180;
+    }
+    headings.push(heading);
+  }
+  if (heading === null) return headings.fill(0);
+  return blur(blur(headings, HEADING_BLUR_STEPS), HEADING_BLUR_STEPS);
+}
+
+// Degrees clockwise from north. Stops hold the last heading; tracks that keep circling are read over longer stretches.
+export function buildHeadings(timeline) {
+  const steps = Math.ceil(timeline.duration / HEADING_STEP_MS);
+  const places = Array.from({ length: steps + 1 }, (_, i) => timeline.at(Math.min(timeline.duration, i * HEADING_STEP_MS)));
+  const perStep = trackLength(timeline.track) / steps;
+  let headings;
+  for (let reach = HEADING_REACH_STEPS; reach < steps; reach *= 2) {
+    headings = smoothHeadings(places, reach, Math.max(1, perStep * HEADING_REACH_STEPS * 0.25));
+    if (headings.every((h, i) => i === 0 || Math.abs(h - headings[i - 1]) <= MAX_TURN_PER_STEP)) break;
+  }
+  return (ms) => {
+    const at = Math.min(steps, Math.max(0, ms / HEADING_STEP_MS));
+    const i = Math.min(steps - 1, Math.floor(at));
+    return lerp(headings[i], headings[i + 1], at - i);
   };
 }
 

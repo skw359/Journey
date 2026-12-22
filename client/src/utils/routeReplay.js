@@ -6,6 +6,7 @@ import Point from 'ol/geom/Point';
 import Overlay from 'ol/Overlay';
 import { boundingExtent } from 'ol/extent';
 import { Style, Stroke, Fill, Circle as CircleStyle } from 'ol/style';
+import { keptUpTo, thinTrack, trackLength } from './replay';
 
 const ROUTE_COLOR = '#02d87f';
 const MIN_POINT_GAP_PX = 1.5;
@@ -60,35 +61,17 @@ export function createRouteReplay(map, { popupElement, below, getPadding, reduce
   let padding = null;
   let lastFollowAt = 0;
 
-  // Points closer together than a pixel or two are dropped, so long tracks stay cheap to redraw.
   const keptPoints = (resolution) => {
     const level = Math.floor(Math.log2(resolution));
     if (kept?.level === level && kept.timeline === timeline) return kept;
-    const { n, xs, ys } = timeline.track;
-    const gap = 2 ** level * MIN_POINT_GAP_PX;
-    const flat = [xs[0], ys[0]];
-    const indices = [0];
-    for (let i = 1; i < n; i++) {
-      const last = flat.length - 2;
-      if (i < n - 1 && Math.hypot(xs[i] - flat[last], ys[i] - flat[last + 1]) < gap) continue;
-      flat.push(xs[i], ys[i]);
-      indices.push(i);
-    }
-    kept = { level, timeline, flat, indices };
-    wholeLine.setGeometry(new LineString(flat, 'XY'));
+    kept = { level, timeline, ...thinTrack(timeline.track, 2 ** level * MIN_POINT_GAP_PX) };
+    wholeLine.setGeometry(new LineString(kept.flat, 'XY'));
     return kept;
   };
 
   const drawTravelled = (sample) => {
     const { flat, indices } = keptPoints(map.getView().getResolution());
-    let lo = 0;
-    let hi = indices.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (indices[mid] <= sample.index) lo = mid + 1;
-      else hi = mid;
-    }
-    const line = flat.slice(0, lo * 2);
+    const line = flat.slice(0, keptUpTo(indices, sample.index) * 2);
     line.push(sample.x, sample.y);
     travelledLine.setGeometry(new LineString(line, 'XY'));
     marker.setGeometry(new Point([sample.x, sample.y]));
@@ -140,13 +123,10 @@ export function createRouteReplay(map, { popupElement, below, getPadding, reduce
     },
     startFollowing(sample) {
       const view = map.getView();
-      const { n, xs, ys } = timeline.track;
-      let length = 0;
-      for (let i = 1; i < n; i++) length += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
       padding = getPadding();
       const resolution = Math.min(
         view.getResolution(),
-        Math.max((length * FOLLOW_VIEW_SHARE) / Math.min(...map.getSize()), view.getResolutionForZoom(MAX_ZOOM)),
+        Math.max((trackLength(timeline.track) * FOLLOW_VIEW_SHARE) / Math.min(...map.getSize()), view.getResolutionForZoom(MAX_ZOOM)),
       );
       view.animate({ center: centerFor(sample.x, sample.y, resolution), resolution, duration: CAMERA_MOVE_MS });
     },

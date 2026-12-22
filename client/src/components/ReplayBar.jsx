@@ -37,7 +37,19 @@ function buildCharts(timeline) {
   return charts;
 }
 
-export default function ReplayBar({ route, replayRef, popupElement, reduceMotion, following, onFollowingChange, onClose, onViewPhoto }) {
+export default function ReplayBar({
+  route,
+  replayRef,
+  popupElement,
+  reduceMotion,
+  following,
+  onFollowingChange,
+  tilted,
+  tiltedReady,
+  onToggleTilted,
+  onClose,
+  onViewPhoto,
+}) {
   const { convertDistance, convertElevation, convertSpeed, distanceUnit, elevationUnit, speedUnit } = useUnits();
   const [playing, setPlaying] = useState(!reduceMotion);
   const [ended, setEnded] = useState(false);
@@ -104,9 +116,18 @@ export default function ReplayBar({ route, replayRef, popupElement, reduceMotion
     if (moveTo(currentElapsed() + ms * rate, false) >= timeline.duration) setPlaying(false);
   });
 
+  const aimCamera = useEffectEvent(() => {
+    if (following) replayRef.current?.startFollowing(timeline.at(currentElapsed()));
+    else replayRef.current?.fitRoute();
+  });
+
   useEffect(() => {
     redraw();
-  }, [timeline, moments, convertDistance]);
+  }, [timeline, moments, convertDistance, tiltedReady]);
+
+  useEffect(() => {
+    aimCamera();
+  }, [tiltedReady]);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -196,6 +217,19 @@ export default function ReplayBar({ route, replayRef, popupElement, reduceMotion
             </button>
           ))}
         </div>
+        {onToggleTilted && (
+          <button
+            type="button"
+            className="replay-tool"
+            aria-pressed={tilted}
+            aria-busy={tilted && !tiltedReady}
+            onClick={onToggleTilted}
+            aria-label="3D view"
+            title={tilted ? 'Back to the flat map' : 'Fly along in 3D'}
+          >
+            3D
+          </button>
+        )}
         {!reduceMotion && (
           <button
             type="button"

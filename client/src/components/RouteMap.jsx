@@ -20,6 +20,7 @@ import { X } from 'lucide-react';
 
 import { useTheme } from '../context/ThemeContext';
 import { useUnits } from '../context/UnitsContext';
+import { useToast } from '../context/ToastContext';
 import { createBasemapLayer, isBasemapLayer } from '../utils/basemap';
 import { formatTime, calculateAcceleration } from '../utils/formatters';
 import { douglasPeucker, getToleranceForZoom, shouldShowHover } from '../utils/simplify';
@@ -46,6 +47,25 @@ function readMeasureMode() {
     return localStorage.getItem(MEASURE_MODE_KEY) === 'air' ? 'air' : 'route';
   } catch {
     return 'route';
+  }
+}
+
+const REPLAY_3D_KEY = 'replay3d';
+const REPLAY_3D_SUPPORTED = typeof WebGL2RenderingContext !== 'undefined';
+
+function readReplay3d(reduceMotion) {
+  try {
+    return REPLAY_3D_SUPPORTED && !reduceMotion && localStorage.getItem(REPLAY_3D_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveReplay3d(on) {
+  try {
+    localStorage.setItem(REPLAY_3D_KEY, String(on));
+  } catch {
+    // Private windows can refuse storage; the choice just won't persist.
   }
 }
 
@@ -147,8 +167,12 @@ export default function RouteMap({
   const [measureMiss, setMeasureMiss] = useState(false);
   const [wheelHintVisible, setWheelHintVisible] = useState(false);
   const [replayFollowing, setReplayFollowing] = useState(false);
+  const [replay3dReady, setReplay3dReady] = useState(false);
   const [replayPopupElement] = useState(() => document.createElement('div'));
   const [reduceMotion] = useState(() => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+  const [replay3d, setReplay3d] = useState(() => readReplay3d(reduceMotion));
+  const toast = useToast();
+  const toastRef = useRef(toast);
   const wheelHintTimerRef = useRef(null);
   const measureRef = useRef(null);
   const measureActiveRef = useRef(measureActive);
@@ -160,6 +184,7 @@ export default function RouteMap({
   const measurePointsStashRef = useRef([]);
   const onMeasureActiveChangeRef = useRef(onMeasureActiveChange);
   const replayRef = useRef(null);
+  const flatReplayRef = useRef(null);
   const replayActiveRef = useRef(false);
   const heatmapEnabledRef = useRef(false);
   const heatmapInitedRef = useRef(false);
@@ -216,6 +241,10 @@ export default function RouteMap({
       accelerationUnit,
     };
   }, [convertSpeed, convertDistance, convertElevation, convertAcceleration, speedUnit, distanceUnit, elevationUnit, accelerationUnit]);
+
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
 
   const emitViewportChange = useCallback(() => {
     const cb = onViewportChangeRef.current;
@@ -467,12 +496,13 @@ export default function RouteMap({
     mapInstanceRef.current = map;
     map.addInteraction(measure.interaction);
 
-    replayRef.current = createRouteReplay(map, {
+    flatReplayRef.current = createRouteReplay(map, {
       popupElement: replayPopupElement,
       below: markerLayer,
       getPadding: () => viewPadding(mapRef.current),
       reduceMotion,
     });
+    replayRef.current = flatReplayRef.current;
     routeLayer.setVisible(!replayActiveRef.current);
     routeFadeLayer.setVisible(!replayActiveRef.current);
     map.on('pointerdrag', () => setReplayFollowing(false));
@@ -597,7 +627,8 @@ export default function RouteMap({
       clearTimeout(wheelHintTimerRef.current);
       wheelHintTimerRef.current = setTimeout(() => setWheelHintVisible(false), 1500);
     };
-    viewportEl.addEventListener('wheel', onViewportWheel, { passive: true });
+    const wheelEl = mapRef.current;
+    wheelEl.addEventListener('wheel', onViewportWheel, { passive: true });
 
     const onViewChange = () => {
       clearTimeout(debounceRef.current);
@@ -621,7 +652,7 @@ export default function RouteMap({
       map.un('singleclick', onSingleClick);
       map.un('click', onMeasureClick);
       viewportEl.removeEventListener('mouseleave', onViewportLeave);
-      viewportEl.removeEventListener('wheel', onViewportWheel);
+      wheelEl.removeEventListener('wheel', onViewportWheel);
       scroller?.removeEventListener('scroll', onScrollerScroll);
       clearTimeout(wheelHintTimerRef.current);
       clearTimeout(measureMissTimerRef.current);
@@ -631,6 +662,7 @@ export default function RouteMap({
       measure.destroy();
       measureRef.current = null;
       replayRef.current = null;
+      flatReplayRef.current = null;
       map.setTarget(null);
       mapInstanceRef.current = null;
     };
@@ -675,15 +707,65 @@ export default function RouteMap({
     setRouteVisible(false);
     if (tooltipRef.current) tooltipRef.current.style.display = 'none';
     buildingProbeRef.current?.clear();
-    replayRef.current?.fitRoute();
     return () => {
       replayActiveRef.current = false;
       setReplayFollowing(false);
-      replayRef.current?.clear();
+      flatReplayRef.current?.clear();
       setRouteVisible(true);
       renderRouteLayers(routeRef.current);
     };
   }, [replayActive, renderRouteLayers]);
+
+  useEffect(() => {
+    if (!replayActive || !replay3d) return undefined;
+    const abort = new AbortController();
+    let scene = null;
+    import('../utils/replay3d')
+      .then(({ createReplay3d }) => createReplay3d(mapRef.current, {
+        theme,
+        signal: abort.signal,
+        spots: markerSourceRef.current.getFeatures().map((feature) => ({
+          lonLat: toLonLat(feature.getGeometry().getCoordinates()),
+          color: feature.get('fillColor'),
+          radius: feature.get('radius'),
+        })),
+        popupElement: replayPopupElement,
+        getPadding: () => viewPadding(mapRef.current),
+        getFlatView: (pixel) => {
+          const map = mapInstanceRef.current;
+          return { center: toLonLat(map.getCoordinateFromPixel(pixel) ?? map.getView().getCenter()), zoom: map.getView().getZoom() - 1 };
+        },
+        fullscreenElement: mapRef.current.parentElement,
+        onUserPan: () => setReplayFollowing(false),
+      }))
+      .then((created) => {
+        if (!created) return;
+        scene = created;
+        replayRef.current = scene;
+        setReplayFollowing(!reduceMotion);
+        setReplay3dReady(true);
+        saveReplay3d(true);
+      })
+      .catch((err) => {
+        if (abort.signal.aborted) return;
+        console.error(err);
+        toastRef.current.error("Couldn't open the 3D view");
+        setReplay3d(false);
+        saveReplay3d(false);
+      });
+    return () => {
+      abort.abort();
+      if (!scene) return;
+      replayRef.current = flatReplayRef.current;
+      scene.destroy();
+      setReplay3dReady(false);
+    };
+  }, [replayActive, replay3d, reduceMotion, replayPopupElement, theme]);
+
+  const toggleReplay3d = () => {
+    setReplay3d(!replay3d);
+    if (replay3d) saveReplay3d(false);
+  };
 
   useEffect(() => {
     measureModeRef.current = measureMode;
@@ -864,6 +946,9 @@ export default function RouteMap({
           reduceMotion={reduceMotion}
           following={replayFollowing}
           onFollowingChange={setReplayFollowing}
+          tilted={replay3d}
+          tiltedReady={replay3dReady}
+          onToggleTilted={REPLAY_3D_SUPPORTED ? toggleReplay3d : undefined}
           onClose={onReplayClose}
           onViewPhoto={onViewPhoto}
         />

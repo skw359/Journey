@@ -140,6 +140,12 @@
   color: #06281a;
 }
 
+.replay-tool[aria-busy="true"] { animation: replay-tool-busy 0.9s ease-in-out infinite alternate; }
+@keyframes replay-tool-busy {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+
 .replay-strip {
   --replay-progress: 0%;
   grid-area: strip;
@@ -256,5 +262,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .replay-bar,
-  .replay-photo { animation: none; }
+  .replay-photo,
+  .replay-tool[aria-busy="true"] { animation: none; }
 }
