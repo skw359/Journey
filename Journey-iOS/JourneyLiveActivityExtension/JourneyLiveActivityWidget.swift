@@ -7,8 +7,11 @@ struct JourneyLiveActivityWidget: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: JourneyLiveActivityAttributes.self) { context in
-            lockScreenContent(for: context)
-                .padding(18)
+            FamilyView {
+                SmallRecordingView(state: context.state)
+            } medium: {
+                lockScreenContent(for: context).padding(18)
+            }
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(accent)
         } dynamicIsland: { context in
@@ -16,13 +19,13 @@ struct JourneyLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     expandedMetric(
                         title: "DISTANCE",
-                        value: formattedDistance(context.state.distanceMiles)
+                        value: formattedDistance(context.state.distance)
                     )
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     expandedMetric(
                         title: "SPEED",
-                        value: "\(Int(context.state.speedMph.rounded())) mph"
+                        value: "\(context.state.speed) \(context.state.speedUnit)"
                     )
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -56,7 +59,7 @@ struct JourneyLiveActivityWidget: Widget {
                 Image(systemName: "record.circle.fill")
                     .foregroundStyle(accent)
             } compactTrailing: {
-                Text(compactDistance(context.state.distanceMiles))
+                Text(compactDistance(context.state.distance) + (context.state.useMetric == true ? "km" : "m"))
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .monospacedDigit()
@@ -66,6 +69,7 @@ struct JourneyLiveActivityWidget: Widget {
             }
             .keylineTint(accent)
         }
+        .supplementalActivityFamilies([.small])
     }
 
     @ViewBuilder
@@ -92,8 +96,8 @@ struct JourneyLiveActivityWidget: Widget {
             }
 
             HStack(spacing: 12) {
-                lockMetric(title: "Distance", value: formattedDistance(context.state.distanceMiles))
-                lockMetric(title: "Speed", value: "\(Int(context.state.speedMph.rounded())) mph")
+                lockMetric(title: "Distance", value: formattedDistance(context.state.distance))
+                lockMetric(title: "Speed", value: "\(context.state.speed) \(context.state.speedUnit)")
                 lockMetric(title: "Points", value: "\(context.state.pointCount)")
             }
         }
@@ -134,24 +138,82 @@ struct JourneyLiveActivityWidget: Widget {
         }
     }
 
-    private func formattedDistance(_ miles: Double) -> String {
-        switch miles {
+    private func formattedDistance(_ distance: Double) -> String {
+        switch distance {
         case 1000...:
-            return miles.formatted(.number.precision(.fractionLength(0)))
+            return distance.formatted(.number.precision(.fractionLength(0)))
         case 10...:
-            return miles.formatted(.number.precision(.fractionLength(1)))
+            return distance.formatted(.number.precision(.fractionLength(1)))
         default:
-            return miles.formatted(.number.precision(.fractionLength(2)))
+            return distance.formatted(.number.precision(.fractionLength(2)))
         }
     }
 
-    private func compactDistance(_ miles: Double) -> String {
-        if miles >= 100 {
-            return "\(Int(miles.rounded()))m"
+    private func compactDistance(_ distance: Double) -> String {
+        if distance >= 100 {
+            return "\(Int(distance.rounded()))"
         }
-        if miles >= 10 {
-            return miles.formatted(.number.precision(.fractionLength(1))) + "m"
+        if distance >= 10 {
+            return distance.formatted(.number.precision(.fractionLength(1)))
         }
-        return miles.formatted(.number.precision(.fractionLength(2))) + "m"
+        return distance.formatted(.number.precision(.fractionLength(2)))
+    }
+}
+
+/// The CarPlay Dashboard and the watch's Smart Stack use the small size; the iPhone uses medium.
+private struct FamilyView<Small: View, Medium: View>: View {
+    @Environment(\.activityFamily) private var family
+    @ViewBuilder let small: Small
+    @ViewBuilder let medium: Medium
+
+    var body: some View {
+        if family == .small { small } else { medium }
+    }
+}
+
+/// Laid out like the watch app's recording page: distance and speed large, then the time.
+private struct SmallRecordingView: View {
+    let state: JourneyLiveActivityAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                stats(size: 38)
+                stats(size: 30)
+                stats(size: 24)
+                stats(size: 19)
+            }
+            HStack(spacing: 5) {
+                Circle().fill(accent).frame(width: 8, height: 8)
+                Text(timerInterval: state.startedAt...Date.distantFuture, countsDown: false)
+                    .monospacedDigit()
+                if let status = state.statusText {
+                    Text(status).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            .font(.system(.headline, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func stats(size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: size / 3) {
+            stat(state.distance.formatted(.number.precision(.fractionLength(state.distance < 100 ? 1 : 0))),
+                 unit: state.distanceUnit, size: size)
+            stat("\(state.speed)", unit: state.speedUnit, size: size)
+        }
+    }
+
+    private func stat(_ value: String, unit: String, size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(unit).font(.system(size: max(size * 0.38, 11), weight: .bold)).foregroundStyle(accent)
+        }
+        .lineLimit(1)
     }
 }

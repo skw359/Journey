@@ -11,6 +11,8 @@ final class LiveActivityManager {
     private var lastSentState: JourneyLiveActivityAttributes.ContentState?
     private var lastUpdateAt = Date.distantPast
 
+    private var useMetric: Bool { UserDefaults.standard.bool(forKey: AppConstants.useMetricUnitsKey) }
+
     private init() {
         currentActivity = Activity<JourneyLiveActivityAttributes>.activities.first
     }
@@ -23,7 +25,8 @@ final class LiveActivityManager {
             distanceMiles: 0,
             speedMph: 0,
             pointCount: 0,
-            statusText: gpsConnected ? nil : "Waiting for GPS"
+            statusText: gpsConnected ? nil : "Waiting for GPS",
+            useMetric: useMetric
         )
 
         syncCurrentActivityIfNeeded()
@@ -65,7 +68,8 @@ final class LiveActivityManager {
             distanceMiles: distanceMiles,
             speedMph: speedMph,
             pointCount: pointCount,
-            statusText: gpsConnected ? nil : "Waiting for GPS"
+            statusText: gpsConnected ? nil : "Waiting for GPS",
+            useMetric: useMetric
         )
 
         guard shouldSendUpdate(nextState) else { return }
@@ -92,7 +96,8 @@ final class LiveActivityManager {
             distanceMiles: distanceMiles,
             speedMph: speedMph,
             pointCount: pointCount,
-            statusText: "Journey saved"
+            statusText: "Journey saved",
+            useMetric: useMetric
         )
 
         lastSentState = finalState
