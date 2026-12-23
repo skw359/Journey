@@ -1,3 +1,4 @@
+import CarPlay
 import CoreLocation
 import XCTest
 @testable import Journey
@@ -5,14 +6,15 @@ import XCTest
 /// What the CarPlay pages say, and which journeys the car lists.
 @MainActor
 final class CarPlayPageTests: XCTestCase {
-    func testTheReadyPageOffersStartWithOrWithoutGPS() {
-        let ready = CarPlayPage.ready(hasLocation: true, place: "Syracuse, NY")
-        XCTAssertEqual(ready.rows.map(\.detail), ["Ready to record", "Syracuse, NY"])
-        XCTAssertEqual(ready.buttons, [.start])
-
-        let waiting = CarPlayPage.ready(hasLocation: false, place: "")
-        XCTAssertEqual(waiting.rows.map(\.detail), ["Waiting for GPS"])
-        XCTAssertEqual(waiting.buttons, [.start])
+    func testTheStartScreenHasOnlyARecordButton() throws {
+        var taps = 0
+        let screen = CarPlayStartScreen.make(scale: 2) { taps += 1 }
+        let items = screen.sections.flatMap(\.items)
+        XCTAssertEqual(items.count, 1)
+        let row = try XCTUnwrap(items.first as? CPListImageRowItem)
+        XCTAssertEqual(row.elements.map(\.accessibilityLabel), ["Record Journey"])
+        row.listImageRowHandler?(row, 0) {}
+        XCTAssertEqual(taps, 1)
     }
 
     func testTheLiveCardsUseTheChosenUnits() {

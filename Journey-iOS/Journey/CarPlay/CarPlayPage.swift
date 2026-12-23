@@ -19,12 +19,6 @@ struct CarPlayPage: Equatable {
 }
 
 extension CarPlayPage {
-    static func ready(hasLocation: Bool, place: String) -> CarPlayPage {
-        var rows = [Row(title: "Status", detail: hasLocation ? "Ready to record" : "Waiting for GPS")]
-        if !place.isEmpty { rows.append(Row(title: "Location", detail: place)) }
-        return CarPlayPage(title: "Journey", rows: rows, buttons: [.start])
-    }
-
     static func finished(
         miles: Double, seconds: Int, averageMph: Double, uploadState: FinishedJourney.UploadState, useMetric: Bool
     ) -> CarPlayPage {

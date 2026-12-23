@@ -1,4 +1,4 @@
-// The CarPlay tabs: Record, Trip and Recent.
+// What the car shows: the start screen, then the Record, Trip and Recent tabs once a journey starts.
 
 import CarPlay
 import SwiftUI
@@ -12,25 +12,27 @@ final class CarPlayScreens {
     private struct Phase: Equatable, Sendable {
         var isRecording: Bool
         var isWaitingForGPS: Bool
-        var hasLocation: Bool
         var uploadState: FinishedJourney.UploadState?
         var catalogRevision: Int
     }
 
     private let interfaceController: CPInterfaceController
     private let services: AppServices
-    /// The Record tab before and after a journey. `liveTab` takes its place while one records.
-    private var recordTab = makeRecordTab()
-    private let tripTab = CPInformationTemplate(title: "Trip", layout: .twoColumn, items: [], actions: [])
-    private let recentTab = CPListTemplate(title: "Recent Drives", sections: [])
+    private var startScreen: CPListTemplate?
 
-    private let tabBar: CPTabBarTemplate
+    /// The tabs are made again each time they replace the start screen, because the car can miss
+    /// changes to a template that isn't showing.
+    private var tabBar: CPTabBarTemplate?
+    private var tripTab = makeInformationTab(title: "Trip", symbol: "location.north.line")
+    private var recentTab = CPListTemplate(title: "Recent Drives", sections: [])
     private var liveTab: CPListTemplate?
+    private var finishedTab: CPInformationTemplate?
     private var liveCards: CarPlayLiveCards?
     private var stopItem: CPListItem?
-    private var recordPage: CarPlayPage?
+    private var finishedPage: CarPlayPage?
     private var tripPage: CarPlayPage?
     private var drives: [CarPlayDrive]?
+    private var couldNotLoadDrives = false
     private var phase: Phase?
     private var phaseTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
@@ -45,12 +47,7 @@ final class CarPlayScreens {
     init(interfaceController: CPInterfaceController, services: AppServices) {
         self.interfaceController = interfaceController
         self.services = services
-        tabBar = CPTabBarTemplate(templates: [recordTab, tripTab, recentTab])
-
-        Self.setTab(tripTab, title: "Trip", symbol: "location.north.line")
-        Self.setTab(recentTab, title: "Recent", symbol: "list.bullet")
         refresh()
-        interfaceController.setRootTemplate(tabBar, animated: false, completion: nil)
         followPhase()
     }
 
@@ -85,7 +82,6 @@ final class CarPlayScreens {
             Phase(
                 isRecording: services.locationService.isRecording,
                 isWaitingForGPS: services.locationService.routeCoordinates.isEmpty,
-                hasLocation: services.locationService.latestLocation != nil,
                 uploadState: services.journeyFinisher.finishedJourney?.uploadState,
                 catalogRevision: JourneyCatalog.shared.revision
             )
@@ -101,9 +97,12 @@ final class CarPlayScreens {
         guard new != phase else { return }
         let old = phase
         phase = new
-        refresh()
-        // Stopped somewhere else while the car was asking.
-        if !new.isRecording, interfaceController.presentedTemplate is CPActionSheetTemplate { dismissPresented() }
+        if !new.isRecording, interfaceController.presentedTemplate is CPActionSheetTemplate {
+            // Stopped somewhere else while the car was asking.
+            dismissPresented { [weak self] in self?.refresh() }
+        } else {
+            refresh()
+        }
         if new.uploadState == .saved || new.catalogRevision != old?.catalogRevision { loadDrives() }
     }
 
@@ -117,43 +116,65 @@ final class CarPlayScreens {
     private func refresh() {
         if locationService.isRecording {
             refreshLiveTab()
+        } else if let finished = services.journeyFinisher.finishedJourney {
+            refreshFinishedTab(finished)
         } else {
-            refreshRecordTab()
+            showStartScreen()
         }
+        if tabBar != nil { refreshTripTab() }
+    }
+
+    private func showStartScreen() {
+        guard startScreen == nil else { return }
+        let start = CarPlayStartScreen.make(scale: interfaceController.carTraitCollection.displayScale) { [weak self] in
+            self?.start()
+        }
+        startScreen = start
+        tabBar = nil
+        clearLiveTab()
+        clearFinishedTab()
+        interfaceController.setRootTemplate(start, animated: false, completion: nil)
+    }
+
+    private func refreshTripTab() {
         let trip = CarPlayPage.trip(
             location: locationService.latestLocation,
             averageMph: locationService.isRecording ? locationService.averageSpeedMph : nil,
             useMetric: useMetric
         )
-        if trip != tripPage {
-            show(trip, in: tripTab, replacing: tripPage)
-            tripPage = trip
-        }
+        guard trip != tripPage else { return }
+        show(trip, in: tripTab, replacing: tripPage)
+        tripPage = trip
     }
 
-    private static func makeRecordTab() -> CPInformationTemplate {
-        let template = CPInformationTemplate(title: "Journey", layout: .twoColumn, items: [], actions: [])
-        setTab(template, title: "Record", symbol: "record.circle")
-        return template
+    private func refreshFinishedTab(_ finished: FinishedJourney) {
+        let page = CarPlayPage.finished(
+            miles: finished.metrics.distanceMiles,
+            seconds: finished.metrics.totalSeconds,
+            averageMph: finished.metrics.averageSpeedMph,
+            uploadState: finished.uploadState,
+            useMetric: useMetric
+        )
+        let tab = finishedTab ?? Self.makeInformationTab(title: "Record", symbol: "record.circle")
+        if page != finishedPage {
+            show(page, in: tab, replacing: finishedPage)
+            finishedPage = page
+        }
+        guard finishedTab == nil else { return }
+        finishedTab = tab
+        showFirstTab(tab, replacing: liveTab)
+        clearLiveTab()
     }
 
-    private func refreshRecordTab() {
-        // A new template each time, because the car can miss changes to one that's being swapped in.
-        if liveTab != nil {
-            recordTab = Self.makeRecordTab()
-            recordPage = nil
-        }
-        let page = makeRecordPage()
-        if page != recordPage {
-            show(page, in: recordTab, replacing: recordPage)
-            recordPage = page
-        }
-        if let liveTab {
-            replaceFirstTab(liveTab, with: recordTab)
-            self.liveTab = nil
-            liveCards = nil
-            stopItem = nil
-        }
+    private func clearLiveTab() {
+        liveTab = nil
+        liveCards = nil
+        stopItem = nil
+    }
+
+    private func clearFinishedTab() {
+        finishedTab = nil
+        finishedPage = nil
     }
 
     private func refreshLiveTab() {
@@ -182,27 +203,33 @@ final class CarPlayScreens {
         liveCards = cards
         stopItem = stop
         liveTab = live
-        replaceFirstTab(recordTab, with: live)
+        showFirstTab(live, replacing: finishedTab)
+        clearFinishedTab()
     }
 
-    private func replaceFirstTab(_ old: CPTemplate, with new: CPTemplate) {
-        let wasSelected = tabBar.selectedTemplate === old
-        tabBar.updateTemplates([new, tripTab, recentTab])
-        if wasSelected { tabBar.select(new) }
-    }
-
-    private func makeRecordPage() -> CarPlayPage {
-        let place = GeocodingService.shared.placeLabel
-        if let finished = services.journeyFinisher.finishedJourney {
-            return .finished(
-                miles: finished.metrics.distanceMiles,
-                seconds: finished.metrics.totalSeconds,
-                averageMph: finished.metrics.averageSpeedMph,
-                uploadState: finished.uploadState,
-                useMetric: useMetric
-            )
+    private func showFirstTab(_ new: CPTemplate, replacing old: CPTemplate?) {
+        if let tabBar {
+            let wasSelected = tabBar.selectedTemplate === old
+            tabBar.updateTemplates([new, tripTab, recentTab])
+            if wasSelected { tabBar.select(new) }
+            return
         }
-        return .ready(hasLocation: locationService.latestLocation != nil, place: place)
+        tripTab = Self.makeInformationTab(title: "Trip", symbol: "location.north.line")
+        tripPage = nil
+        refreshTripTab()
+        recentTab = CPListTemplate(title: "Recent Drives", sections: [])
+        Self.setTab(recentTab, title: "Recent", symbol: "list.bullet")
+        fillRecentTab()
+        let tabBar = CPTabBarTemplate(templates: [new, tripTab, recentTab])
+        self.tabBar = tabBar
+        startScreen = nil
+        interfaceController.setRootTemplate(tabBar, animated: false, completion: nil)
+    }
+
+    private static func makeInformationTab(title: String, symbol: String) -> CPInformationTemplate {
+        let template = CPInformationTemplate(title: title, layout: .twoColumn, items: [], actions: [])
+        setTab(template, title: title, symbol: symbol)
+        return template
     }
 
     private func show(_ page: CarPlayPage, in template: CPInformationTemplate, replacing old: CarPlayPage?) {
@@ -240,16 +267,22 @@ final class CarPlayScreens {
             } else if ServerPairing.stored == nil {
                 showDrives([])
             } else if drives == nil {
-                recentTab.emptyViewTitleVariants = ["Couldn't Load Drives"]
+                couldNotLoadDrives = true
+                fillRecentTab()
             }
         }
     }
 
     private func showDrives(_ new: [CarPlayDrive]) {
-        recentTab.emptyViewTitleVariants = ["No Drives Yet"]
         guard new != drives else { return }
         drives = new
-        let items = new.map { CPListItem(text: $0.name, detailText: $0.detail) }
+        couldNotLoadDrives = false
+        fillRecentTab()
+    }
+
+    private func fillRecentTab() {
+        recentTab.emptyViewTitleVariants = [couldNotLoadDrives ? "Couldn't Load Drives" : "No Drives Yet"]
+        let items = (drives ?? []).map { CPListItem(text: $0.name, detailText: $0.detail) }
         recentTab.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
     }
 
@@ -292,6 +325,8 @@ final class CarPlayScreens {
 
     private func stop() {
         guard locationService.isRecording, services.journeyFinisher.stop() == nil else { return }
+        // Back to the start screen first, so it doesn't replace what's under the alert.
+        refresh()
         showAlert(["Journey stopped but couldn't be saved yet. It will be recovered later.", "Not Saved Yet"])
     }
 
