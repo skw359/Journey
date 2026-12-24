@@ -59,6 +59,7 @@ struct ThisWeekWidget: Widget {
         .configurationDisplayName("This Week")
         .description("How far you've travelled this week.")
         .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
+        .disfavoredLocations([.carPlay], for: [.systemSmall])
     }
 }
 
@@ -156,6 +157,7 @@ struct StartJourneyWidget: Widget {
         .configurationDisplayName("Start Journey")
         .description("Start or stop recording with one tap.")
         .supportedFamilies([.systemSmall, .accessoryCircular])
+        .disfavoredLocations([.carPlay], for: [.systemSmall])
     }
 }
 

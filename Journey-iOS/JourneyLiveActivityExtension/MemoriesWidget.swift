@@ -68,6 +68,7 @@ struct MemoriesWidget: Widget {
         .configurationDisplayName("Memories")
         .description("Past journeys, from this day in an earlier year when there is one.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .disfavoredLocations([.carPlay], for: [.systemSmall])
         .contentMarginsDisabled()
     }
 }

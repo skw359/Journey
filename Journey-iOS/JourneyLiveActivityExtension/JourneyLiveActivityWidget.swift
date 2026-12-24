@@ -7,11 +7,8 @@ struct JourneyLiveActivityWidget: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: JourneyLiveActivityAttributes.self) { context in
-            FamilyView {
-                SmallRecordingView(state: context.state)
-            } medium: {
-                lockScreenContent(for: context).padding(18)
-            }
+            lockScreenContent(for: context)
+                .padding(18)
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(accent)
         } dynamicIsland: { context in
@@ -69,7 +66,6 @@ struct JourneyLiveActivityWidget: Widget {
             }
             .keylineTint(accent)
         }
-        .supplementalActivityFamilies([.small])
     }
 
     @ViewBuilder
@@ -157,63 +153,5 @@ struct JourneyLiveActivityWidget: Widget {
             return distance.formatted(.number.precision(.fractionLength(1)))
         }
         return distance.formatted(.number.precision(.fractionLength(2)))
-    }
-}
-
-/// The CarPlay Dashboard and the watch's Smart Stack use the small size; the iPhone uses medium.
-private struct FamilyView<Small: View, Medium: View>: View {
-    @Environment(\.activityFamily) private var family
-    @ViewBuilder let small: Small
-    @ViewBuilder let medium: Medium
-
-    var body: some View {
-        if family == .small { small } else { medium }
-    }
-}
-
-/// Laid out like the watch app's recording page: distance and speed large, then the time.
-private struct SmallRecordingView: View {
-    let state: JourneyLiveActivityAttributes.ContentState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                stats(size: 38)
-                stats(size: 30)
-                stats(size: 24)
-                stats(size: 19)
-            }
-            HStack(spacing: 5) {
-                Circle().fill(accent).frame(width: 8, height: 8)
-                Text(timerInterval: state.startedAt...Date.distantFuture, countsDown: false)
-                    .monospacedDigit()
-                if let status = state.statusText {
-                    Text(status).foregroundStyle(.white.opacity(0.7))
-                }
-            }
-            .font(.system(.headline, design: .rounded))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
-
-    private func stats(size: CGFloat) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: size / 3) {
-            stat(state.distance.formatted(.number.precision(.fractionLength(state.distance < 100 ? 1 : 0))),
-                 unit: state.distanceUnit, size: size)
-            stat("\(state.speed)", unit: state.speedUnit, size: size)
-        }
-    }
-
-    private func stat(_ value: String, unit: String, size: CGFloat) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(value).font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
-            Text(unit).font(.system(size: max(size * 0.38, 11), weight: .bold)).foregroundStyle(accent)
-        }
-        .lineLimit(1)
     }
 }
