@@ -6,14 +6,12 @@ import XCTest
 /// What the CarPlay pages say, and which journeys the car lists.
 @MainActor
 final class CarPlayPageTests: XCTestCase {
-    func testTheStartScreenHasOnlyARecordButton() throws {
+    func testTheStartScreenHasOnlyARecordButton() {
         var taps = 0
-        let screen = CarPlayStartScreen.make(scale: 2) { taps += 1 }
-        let items = screen.sections.flatMap(\.items)
-        XCTAssertEqual(items.count, 1)
-        let row = try XCTUnwrap(items.first as? CPListImageRowItem)
-        XCTAssertEqual(row.elements.map(\.accessibilityLabel), ["Record Journey"])
-        row.listImageRowHandler?(row, 0) {}
+        let alert = CarPlayScreens.makeStartAlert { taps += 1 }
+        XCTAssertEqual(alert.titleVariants, [""])
+        XCTAssertEqual(alert.actions.map(\.title), ["🟢 Record Journey"])
+        alert.actions.first?.handler(alert.actions[0])
         XCTAssertEqual(taps, 1)
     }
 

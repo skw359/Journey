@@ -18,7 +18,12 @@ final class CarPlayScreens {
 
     private let interfaceController: CPInterfaceController
     private let services: AppServices
-    private var startScreen: CPListTemplate?
+    /// The start screen is an alert, because only alerts have one long, centered button and hide the
+    /// wallpaper. This empty page sits under it.
+    private var startPage: CPListTemplate?
+    private var startAlert: CPAlertTemplate?
+    /// CarPlay shows one alert at a time and refuses a second, so nothing else may open one meanwhile.
+    private var isChangingAlert = false
 
     /// The tabs are made again each time they replace the start screen, because the car can miss
     /// changes to a template that isn't showing.
@@ -119,21 +124,50 @@ final class CarPlayScreens {
         } else if let finished = services.journeyFinisher.finishedJourney {
             refreshFinishedTab(finished)
         } else {
-            showStartScreen()
+            showStartPage()
         }
-        if tabBar != nil { refreshTripTab() }
+        if tabBar == nil {
+            showStartAlert()
+        } else {
+            refreshTripTab()
+            hideStartAlert()
+        }
     }
 
-    private func showStartScreen() {
-        guard startScreen == nil else { return }
-        let start = CarPlayStartScreen.make(scale: interfaceController.carTraitCollection.displayScale) { [weak self] in
-            self?.start()
-        }
-        startScreen = start
+    private func showStartPage() {
+        guard startPage == nil else { return }
+        let page = CPListTemplate(title: nil, sections: [])
+        startPage = page
         tabBar = nil
         clearLiveTab()
         clearFinishedTab()
-        interfaceController.setRootTemplate(start, animated: false, completion: nil)
+        interfaceController.setRootTemplate(page, animated: false, completion: nil)
+    }
+
+    private func showStartAlert() {
+        guard interfaceController.presentedTemplate == nil, !isChangingAlert else { return }
+        let alert = Self.makeStartAlert { [weak self] in self?.start() }
+        startAlert = alert
+        isChangingAlert = true
+        interfaceController.presentTemplate(alert, animated: false) { [weak self] _, _ in self?.isChangingAlert = false }
+    }
+
+    /// The watch's button as closely as CarPlay allows. iOS 26 ignores `CPAlertAction` colors, so the
+    /// fill is the gray `cancel` style and the green dot is part of the title.
+    static func makeStartAlert(record: @escaping () -> Void) -> CPAlertTemplate {
+        CPAlertTemplate(titleVariants: [""], actions: [
+            CPAlertAction(title: "🟢 Record Journey", style: .cancel) { _ in record() }
+        ])
+    }
+
+    /// Tapping the button starts from here, but the iPhone, Siri and the widget can start one too.
+    private func hideStartAlert() {
+        guard let startAlert, interfaceController.presentedTemplate === startAlert, !isChangingAlert else { return }
+        isChangingAlert = true
+        interfaceController.dismissTemplate(animated: false) { [weak self] _, _ in
+            self?.isChangingAlert = false
+            self?.startAlert = nil
+        }
     }
 
     private func refreshTripTab() {
@@ -222,7 +256,7 @@ final class CarPlayScreens {
         fillRecentTab()
         let tabBar = CPTabBarTemplate(templates: [new, tripTab, recentTab])
         self.tabBar = tabBar
-        startScreen = nil
+        startPage = nil
         interfaceController.setRootTemplate(tabBar, animated: false, completion: nil)
     }
 
@@ -309,6 +343,7 @@ final class CarPlayScreens {
         case .ready:
             services.journeyFinisher.dismiss()
             locationService.startRecording()
+            refresh()
         }
     }
 
@@ -325,16 +360,23 @@ final class CarPlayScreens {
 
     private func stop() {
         guard locationService.isRecording, services.journeyFinisher.stop() == nil else { return }
-        // Back to the start screen first, so it doesn't replace what's under the alert.
+        // Go back to the start page, but leave its button until this alert is dismissed.
+        isChangingAlert = true
         refresh()
         showAlert(["Journey stopped but couldn't be saved yet. It will be recovered later.", "Not Saved Yet"])
     }
 
     private func showAlert(_ titles: [String]) {
         let alert = CPAlertTemplate(titleVariants: titles, actions: [
-            CPAlertAction(title: "OK", style: .default) { [weak self] _ in self?.dismissPresented() }
+            CPAlertAction(title: "OK", style: .default) { [weak self] _ in
+                self?.dismissPresented { self?.refresh() }
+            }
         ])
-        interfaceController.presentTemplate(alert, animated: true, completion: nil)
+        isChangingAlert = true
+        // The start screen's button is an alert too, so it has to go first.
+        dismissPresented { [weak self] in
+            self?.interfaceController.presentTemplate(alert, animated: true) { _, _ in self?.isChangingAlert = false }
+        }
     }
 
     private func dismissPresented(then action: (() -> Void)? = nil) {
