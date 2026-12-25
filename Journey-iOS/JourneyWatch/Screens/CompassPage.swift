@@ -28,12 +28,8 @@ struct CompassPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Triangle()
-                .fill(isAlignedWithCardinal ? Theme.aligned : Color(hex: 0xFF3B30))
-                .frame(width: 20, height: 14)
-
             ZStack {
-                CompassDial(heading: recorder.heading)
+                CompassDial(heading: recorder.heading, isAlignedWithCardinal: isAlignedWithCardinal)
                 Circle()
                     .fill(Theme.aligned)
                     .frame(width: 10, height: 10)
@@ -44,7 +40,7 @@ struct CompassPage: View {
                         isCalibrating = true
                     }
             }
-            .containerRelativeFrame(.horizontal) { width, _ in width * 0.66 }
+            .containerRelativeFrame(.horizontal) { width, _ in width * 0.74 }
             .frame(maxHeight: .infinity)
 
             Text(headingText)
@@ -97,8 +93,14 @@ struct CompassPage: View {
 private struct CompassDial: View {
     private static let tickCount = 24
     private static let tickLength = 6.0
+    private static let pointerSize = CGSize(width: 16, height: 11)
+    /// How far in from the edge the pointer's tip and the middle of the letters are. The letters sit
+    /// far enough in to turn past below the pointer.
+    private static let pointerInset = 9.0
+    private static let labelInset = 29.0
 
     let heading: Double
+    let isAlignedWithCardinal: Bool
 
     var body: some View {
         Canvas { context, size in
@@ -121,20 +123,17 @@ private struct CompassDial: View {
 
             for cardinal in cardinals {
                 let label = Text(cardinal.name).font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
-                context.draw(label, at: point(at: cardinal.degrees, distance: radius * 0.76))
+                context.draw(label, at: point(at: cardinal.degrees, distance: radius - Self.labelInset))
             }
+
+            let tip = CGPoint(x: center.x, y: center.y - radius + Self.pointerInset)
+            var pointer = Path()
+            pointer.move(to: tip)
+            pointer.addLine(to: CGPoint(x: tip.x + Self.pointerSize.width / 2, y: tip.y + Self.pointerSize.height))
+            pointer.addLine(to: CGPoint(x: tip.x - Self.pointerSize.width / 2, y: tip.y + Self.pointerSize.height))
+            pointer.closeSubpath()
+            context.fill(pointer, with: .color(isAlignedWithCardinal ? Theme.aligned : Color(hex: 0xFF3B30)))
         }
         .aspectRatio(1, contentMode: .fit)
-    }
-}
-
-private struct Triangle: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.closeSubpath()
-        }
     }
 }
