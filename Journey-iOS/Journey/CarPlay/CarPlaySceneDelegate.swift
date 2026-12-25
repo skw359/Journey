@@ -7,15 +7,17 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
-        didConnect interfaceController: CPInterfaceController
+        didConnect interfaceController: CPInterfaceController,
+        to window: CPWindow
     ) {
         AppServices.shared.startUp()
-        screens = CarPlayScreens(interfaceController: interfaceController, services: .shared)
+        screens = CarPlayScreens(interfaceController: interfaceController, window: window, services: .shared)
     }
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
-        didDisconnectInterfaceController interfaceController: CPInterfaceController
+        didDisconnect interfaceController: CPInterfaceController,
+        from window: CPWindow
     ) {
         screens?.disconnect()
         screens = nil
