@@ -23,7 +23,7 @@ Recommended:
 - A domain name pointed at that server
 - TLS certificate support (required for full pairing/mobile workflows)
 - PostgreSQL (16+)
-- Node.js
+- Node.js 20.19+ or 22.12+
 - npm
 - Git
 - A reverse proxy (Nginx recommended)
@@ -41,7 +41,15 @@ sudo apt install -y git nginx postgresql postgresql-contrib curl ca-certificates
 
 `ffmpeg` converts uploaded videos (e.g. iPhone `.MOV`) into MP4s every browser can play. Without it Journey still runs, but video uploads are rejected. On Windows, install it with `winget install Gyan.FFmpeg` (that build includes the `zscale` filter used for HDR) and restart the terminal so `ffmpeg` is on `PATH`.
 
-Install Node.js: https://nodejs.org/en/download
+Install Node.js 22 system-wide. Ubuntu 24.04's own `nodejs` package is version 18, which is too old, so use the NodeSource one:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+node -v
+```
+
+This puts Node at `/usr/bin/node`, where the systemd service in step 7 expects it. A Node installed with nvm lives in your home folder, and the service can't use it. Other ways to install: https://nodejs.org/en/download
 
 ## 2. Create App Directory
 
@@ -96,7 +104,7 @@ Create `.env` in `/var/www/journey`:
 DATABASE_URL=postgres://journey_user:CHANGE_ME_STRONG_PASSWORD@127.0.0.1:5432/journey_db
 SESSION_SECRET=REPLACE_WITH_A_LONG_RANDOM_SECRET
 PUBLIC_URL=https://journey.example.com
-GEOCODE_BASE_URL=https://geocoder.example.com
+# GEOCODE_BASE_URL=https://geocoder.example.com
 PORT=3003
 MIN_ROUTE_MILES=0.25
 ```
@@ -106,6 +114,7 @@ Important:
 - `PUBLIC_URL` should be your final HTTPS domain (not HTTP, not localhost). Pairing QR codes, invite links and share links use it.
 - `SESSION_SECRET` must be a long random value; the server refuses to start without it when `NODE_ENV=production`. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
 - Journey trusts one reverse proxy in front of it (the nginx below) for the client address and HTTPS. If it faces the internet directly, add `TRUST_PROXY=false`.
+- `GEOCODE_BASE_URL` is optional: the address of your own reverse geocoder, used for city and place names. Uncomment it only if you run one; without it, geocoding is off.
 - `DATABASE_URL` is the only way to choose the database; changing it needs a restart.
 
 ### Frontend environment
@@ -181,6 +190,8 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
+If `which node` prints something other than `/usr/bin/node`, use that path in `ExecStart` (it must be readable by `www-data`).
+
 Set ownership and start:
 
 ```bash
@@ -243,7 +254,7 @@ Open your domain in a browser and register the first account.
 
 That first account is the server **admin**: it manages server-wide settings (weather, flight import, Journey AI, attachment storage) and accounts.
 
-Accounts are invite-only after that. To add someone, open Settings → Accounts & Invites, create an invite link (it works once and expires after 1–30 days) and send it to them. The link is shown only once.
+Accounts are invite-only after that. To add someone, open Settings → Users & invites, create an invite link (it works once and expires after 1–30 days) and send it to them. The link is shown only once.
 
 Password requirement:
 
@@ -254,14 +265,14 @@ This service will store your location data, so please use a strong password.
 ## 11. Verification Checklist
 
 - `https://journey.example.com/ping` returns `pong`, and `/health` returns `{"status":"ok","database":"ok"}`
-- You can register and log in, and `/register` without an invite link says accounts are invite-only
+- You can register and log in, and, when signed out, `/register` without an invite link says accounts are invite-only
 - `/api-docs` page loads
 - Pairing page `/pair` loads and displays a QR code
 - Uploads and journeys persist after service restart
 
 ## Backups
 
-Back up the database (`pg_dump`) together with the `photos/`, `avatars/` and `uploads/archive/` folders. The exact commands and the restore procedure are in [Backend Documentation → Backup and restore](./BACKEND.md#backup-and-restore). Settings → Your Data → Export Journeys downloads one account's journeys as a portable file.
+Back up the database (`pg_dump`) together with the `photos/`, `avatars/` and `uploads/archive/` folders and the root `.env`. If you moved attachments to an external drive (Settings → Data & storage → Attachment storage), back up the `journey` folder on that drive too. The exact commands and the restore procedure are in [Backend Documentation → Backup and restore](./BACKEND.md#backup-and-restore). Settings → Data & storage → Export downloads one account's journeys as a portable file.
 
 ## Troubleshooting
 

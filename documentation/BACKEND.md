@@ -103,7 +103,7 @@ Configured in `server/config.js`:
 ### Attachment storage (`server/utils/mediaStorage.js`)
 
 Photos and videos live in one chosen location: this PC (`photos/`) or a `journey` folder on an
-external drive (Settings → Attachment storage, or `server/scripts/move-attachments.js`). Every
+external drive (Settings → Data & storage → Attachment storage, or `server/scripts/move-attachments.js`). Every
 location uses the same layout, so the stored names (`<userId>/<hex>.jpg`) never change.
 
 - The choice is saved in `app_config` key `media_storage` (`location`, earlier drives still being emptied in `fallbacks`, `paused`).
@@ -495,7 +495,7 @@ Restore onto a fresh server:
 2. Copy `photos/`, `avatars/` and `uploads/archive/` back into the Journey folder (or `JOURNEY_DATA_DIR`)
 3. Start Journey; migrations bring an older dump up to date, and derived map data is rebuilt in the background
 
-Copying the files while the server is stopped (or right after the dump) keeps them consistent with the database. For a portable copy of one account's journeys instead, use Settings → Your Data → Export Journeys (NDJSON) or `npm run migrate:export`.
+Copying the files while the server is stopped (or right after the dump) keeps them consistent with the database. For a portable copy of one account's journeys instead, use Settings → Data & storage → Export (NDJSON) or `npm run migrate:export`.
 
 ## Testing
 

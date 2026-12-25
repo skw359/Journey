@@ -136,8 +136,8 @@ Key features:
 - suppress large-route warning toggle
 - avatar upload
 - client pairing link
-- Your Data: export every journey (NDJSON download)
-- admin only: weather provider, FlightAware, Journey AI, read-only database connection info, Accounts & Invites (create/revoke invite links, promote/demote/delete accounts)
+- Data & storage: export every journey (NDJSON download)
+- admin only: weather provider, FlightAware, Journey AI, read-only database connection info, Users & invites (create/revoke invite links, promote/demote/delete accounts)
 - sign out + account deletion modal
 
 ## `PairClient` (`/pair`)
