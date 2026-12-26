@@ -13,7 +13,7 @@ final class JourneyCatalog {
     /// How old a cached list may be for reads. Changes always fetch first.
     nonisolated static let readFreshness: TimeInterval = 60
 
-    /// Goes up when Siri, Shortcuts or the watch changes a journey, so open screens reload.
+    /// Goes up when a journey changes away from the Journeys tab, so open screens reload.
     private(set) var revision = 0
 
     /// The server calls, replaceable in tests.
@@ -21,11 +21,19 @@ final class JourneyCatalog {
         var fetchJourneys: () async throws -> [JourneySummary]
         var rename: (_ id: String, _ name: String) async throws -> Void
         var setTravelMode: (_ id: String, _ mode: String) async throws -> Void
+        var delete: (_ id: String) async throws -> Void
+        var restore: (_ trashID: String) async throws -> Void
+        var combine: (_ ids: [String], _ name: String) async throws -> String
+        var undoCombine: (_ id: String, _ force: Bool) async throws -> Void
 
         static let live = API(
             fetchJourneys: { try await APIService.shared.fetchJourneys() },
             rename: { try await APIService.shared.renameJourney(id: $0, newName: $1) },
-            setTravelMode: { try await APIService.shared.setTravelMode(id: $0, mode: $1) }
+            setTravelMode: { try await APIService.shared.setTravelMode(id: $0, mode: $1) },
+            delete: { try await APIService.shared.deleteJourney(id: $0) },
+            restore: { try await APIService.shared.restoreTrashedJourney(id: $0) },
+            combine: { try await APIService.shared.combineJourneys(ids: $0, name: $1) },
+            undoCombine: { try await APIService.shared.undoCombine(id: $0, force: $1) }
         )
     }
 
@@ -107,6 +115,41 @@ final class JourneyCatalog {
     func setTravelMode(_ id: String, to mode: JourneyTravelMode) async throws {
         try await api.setTravelMode(id, mode.rawValue)
         didChange(id, announce: true) { $0.with(travelMode: mode.rawValue) }
+    }
+
+    /// Moves a journey to Recently Deleted. One that's already gone counts as deleted.
+    /// The screen that calls this, `combine` or `undoCombine` reloads by itself.
+    func delete(_ id: String) async throws {
+        do {
+            try await api.delete(id)
+        } catch APIError.serverError(404, _), APIError.httpError(404) {
+        }
+        guard let cache, cache.account == currentAccount() else { return }
+        let journeys = cache.journeys.filter { $0.id != id }
+        self.cache = (cache.account, cache.fetchedAt, journeys)
+        onFetch(journeys, cache.account)
+    }
+
+    func restore(trashID: String) async throws {
+        defer { forgetList(announce: true) }
+        try await api.restore(trashID)
+    }
+
+    func combine(_ ids: [String], name rawName: String) async throws -> String {
+        let name = try JourneyName.validated(rawName)
+        // Even after an error: the server may have finished after the request timed out.
+        defer { forgetList(announce: false) }
+        return try await api.combine(ids, name)
+    }
+
+    func undoCombine(_ id: String, force: Bool) async throws {
+        defer { forgetList(announce: false) }
+        try await api.undoCombine(id, force)
+    }
+
+    private func forgetList(announce: Bool) {
+        cache = nil
+        if announce { revision += 1 }
     }
 
     /// For when the pairing changes.

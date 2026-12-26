@@ -85,7 +85,7 @@ Session or bearer auth:
 
 - `requireAuth` accepts either a valid session cookie or `Authorization: Bearer <pairing_token>`
 - pairing tokens are stored as SHA-256 hashes and returned only when created (the pairing QR code). A new token must be used within 15 minutes; a token unused for `PAIRING_TOKEN_IDLE_DAYS` stops working
-- with a pairing token, `/api/routes/*` allows only listing, viewing, renaming, setting the travel mode and moving a journey to Recently Deleted; photo and chunked-upload routes, `/upload` and share links (`/api/shares`) are allowed. Trash management, combining, point edits, backfills, exports, settings and Marco need a web session. Every other route in `routes/journeys.js` takes `webOnly`, and a test fails if a new one is added without deciding
+- with a pairing token, `/api/routes/*` allows only listing, viewing, renaming, setting the travel mode, combining (and undoing it), moving a journey to Recently Deleted and managing Recently Deleted, including permanent deletion; photo and chunked-upload routes, `/upload` and share links (`/api/shares`) are allowed. Point edits, backfills, exports, settings and Marco need a web session. Every other route in `routes/journeys.js` takes `webOnly`, and a test fails if a new one is added without deciding
 - a pairing code counts as scanned on its first request with the token, including `GET /ping` (the iOS app's first request after scanning), so the pairing page can show it as paired
 
 ## Storage Layout
@@ -240,20 +240,20 @@ Visible journeys are those at least `MIN_ROUTE_MILES` long plus shorter ones res
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | `GET` | `/api/routes` | session or token | List summaries of visible journeys |
-| `GET` | `/api/routes/:id` | session or token | Detail route; supports `?maxPoints=` downsampling |
+| `GET` | `/api/routes/:id` | session or token | Detail route; supports `?maxPoints=` downsampling. `canUndoCombine` says whether undo-combine has a backup to restore |
 | `PATCH` | `/api/routes/:id/name` | session or token | Rename journey (max 200 characters) |
 | `PATCH` | `/api/routes/:id/travel-mode` | session or token | Set travel mode (`foot|scooter|drive|train|metro|flight`) |
 | `PATCH` | `/api/routes/:id/waypoints/:wpId` | session | Rename waypoint label |
 | `DELETE` | `/api/routes/:id` | session or token | Move the journey to Recently Deleted (files kept for a restore) |
 | `DELETE` | `/api/routes/:id/points/:index` | session | Delete one point and recompute every statistic |
 | `POST` | `/api/routes/:id/points/delete` | session | `{ indices: [...] }`: delete several points at once |
-| `POST` | `/api/routes/combine` | session | `{ journeyIds, name? }`: merge 2–50 journeys into the earliest, points interleaved by time |
-| `POST` | `/api/routes/:id/undo-combine` | session | `{ force? }`: split a combined journey back up (see below) |
-| `GET` | `/api/routes/trash` | session | Recently Deleted (expired entries are purged first) |
-| `GET` | `/api/routes/trash/:trashId` | session | One trashed journey in full |
-| `POST` | `/api/routes/trash/:trashId/restore` | session | Restore; `409` if a journey with that id (or recording) already exists, and the entry stays in Trash |
-| `DELETE` | `/api/routes/trash/:trashId` | session | Hard-delete one entry |
-| `DELETE` | `/api/routes/trash` | session | Empty Trash |
+| `POST` | `/api/routes/combine` | session or token | `{ journeyIds, name? }`: merge 2–50 journeys into the earliest, points interleaved by time |
+| `POST` | `/api/routes/:id/undo-combine` | session or token | `{ force? }`: split a combined journey back up (see below) |
+| `GET` | `/api/routes/trash` | session or token | Recently Deleted (expired entries are purged first) |
+| `GET` | `/api/routes/trash/:trashId` | session or token | One trashed journey in full; supports `?maxPoints=` |
+| `POST` | `/api/routes/trash/:trashId/restore` | session or token | Restore; `409` if a journey with that id (or recording) already exists, and the entry stays in Trash |
+| `DELETE` | `/api/routes/trash/:trashId` | session or token | Hard-delete one entry |
+| `DELETE` | `/api/routes/trash` | session or token | Empty Trash |
 
 Point deletion and statistics (`server/utils/journeyStats.js`, shared by upload, point deletion, combine and flight import):
 

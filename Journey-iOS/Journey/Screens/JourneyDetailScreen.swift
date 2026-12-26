@@ -11,6 +11,8 @@ struct JourneyDetailScreen: View {
     let store: JourneyDetailStore
     let onSelectionChange: ((String) -> Void)?
     let onJourneyRenamed: (() -> Void)?
+    let onJourneyDeleted: ((String) -> Void)?
+    let onCombineUndone: ((String) -> Void)?
 
     @State private var selectedID: String
     @State private var scrollState = JourneyStoryScrollState()
@@ -24,6 +26,11 @@ struct JourneyDetailScreen: View {
     @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var photoPickerJourneyID: String?
     @State private var mapIsRevealed = false
+    @State private var confirmsDelete = false
+    @State private var confirmsUndoCombine = false
+    @State private var confirmsForcedUndo = false
+    @State private var busyLabel: String?
+    @State private var problem: Problem?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -31,13 +38,26 @@ struct JourneyDetailScreen: View {
         initialJourneyID: String,
         store: JourneyDetailStore,
         onSelectionChange: ((String) -> Void)? = nil,
-        onJourneyRenamed: (() -> Void)? = nil
+        onJourneyRenamed: (() -> Void)? = nil,
+        onJourneyDeleted: ((String) -> Void)? = nil,
+        onCombineUndone: ((String) -> Void)? = nil
     ) {
         self.journeys = journeys
         self.store = store
         self.onSelectionChange = onSelectionChange
         self.onJourneyRenamed = onJourneyRenamed
+        self.onJourneyDeleted = onJourneyDeleted
+        self.onCombineUndone = onCombineUndone
         _selectedID = State(initialValue: initialJourneyID)
+    }
+
+    private struct Problem {
+        let title: String
+        let message: String
+
+        static func uploading(_ action: String) -> Problem {
+            Problem(title: "Still Uploading", message: "Wait for this journey's photos and videos to finish uploading before you \(action).")
+        }
     }
 
     private var selectedIndex: Int {
@@ -115,7 +135,9 @@ struct JourneyDetailScreen: View {
                     safeArea: safeArea,
                     hasRoute: (selectedDetail?.routeCoordinates.count ?? 0) >= 2,
                     canAddPhotos: selectedDetail != nil,
-                    uploadingLabel: store.uploadingLabel(selectedID),
+                    canUndoCombine: selectedDetail?.canUndoCombine == true,
+                    status: busyLabel ?? store.uploadingLabel(selectedID).map { "Uploading \($0)" },
+                    isBusy: busyLabel != nil,
                     onClose: { dismiss() },
                     onRename: {
                         newName = selectedDetail?.name ?? journeys[safe: selectedIndex]?.displayName ?? ""
@@ -125,7 +147,21 @@ struct JourneyDetailScreen: View {
                     onAddPhotos: { addPhotos(to: selectedID) },
                     onOpenMap: { openFullscreenMap() },
                     onOpenRouteCard: { showRouteCard = true },
-                    onReplay: { showReplay = true }
+                    onReplay: { showReplay = true },
+                    onUndoCombine: {
+                        if store.isUploading(selectedID) {
+                            problem = .uploading("undo combining")
+                        } else {
+                            confirmsUndoCombine = true
+                        }
+                    },
+                    onDelete: {
+                        if store.isUploading(selectedID) {
+                            problem = .uploading("delete it")
+                        } else {
+                            confirmsDelete = true
+                        }
+                    }
                 )
                 .opacity(showFullscreenMap ? 0 : 1)
             }
@@ -161,7 +197,34 @@ struct JourneyDetailScreen: View {
             Button("Cancel", role: .cancel) {}
             Button("Save") { rename(selectedID, to: newName) }
         }
-        .interactiveDismissDisabled(fullscreenMapDetail != nil)
+        .alert("Delete Journey?", isPresented: $confirmsDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { delete(selectedID) }
+        } message: {
+            Text(JourneyDeletion.message)
+        }
+        .alert("Undo Combine?", isPresented: $confirmsUndoCombine) {
+            Button("Cancel", role: .cancel) {}
+            Button("Undo Combine") { undoCombine(selectedID, force: false) }
+        } message: {
+            Text("This splits it back into the original journeys. Any share links to it will stop working.")
+        }
+        .alert("Bring Back Deleted Points?", isPresented: $confirmsForcedUndo) {
+            Button("Cancel", role: .cancel) {}
+            Button("Undo Anyway", role: .destructive) { undoCombine(selectedID, force: true) }
+        } message: {
+            Text("Points were deleted from this journey after it was combined. Undoing will bring them back.")
+        }
+        .alert(
+            problem?.title ?? "",
+            isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
+            presenting: problem
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { problem in
+            Text(problem.message)
+        }
+        .interactiveDismissDisabled(fullscreenMapDetail != nil || busyLabel != nil)
         .fullScreenCover(isPresented: $showRouteCard) {
             if let detail = selectedDetail {
                 RouteCardView(detail: detail)
@@ -229,6 +292,38 @@ struct JourneyDetailScreen: View {
         }
     }
 
+    private func delete(_ id: String) {
+        guard busyLabel == nil else { return }
+        busyLabel = "Deleting"
+        Task {
+            defer { busyLabel = nil }
+            do {
+                try await JourneyCatalog.shared.delete(id)
+                onJourneyDeleted?(id)
+                dismiss()
+            } catch {
+                problem = Problem(title: "Couldn't Delete", message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func undoCombine(_ id: String, force: Bool) {
+        guard busyLabel == nil else { return }
+        busyLabel = "Undoing combine"
+        Task {
+            defer { busyLabel = nil }
+            do {
+                try await JourneyCatalog.shared.undoCombine(id, force: force)
+                onCombineUndone?(id)
+                dismiss()
+            } catch APIError.editedSinceCombine {
+                confirmsForcedUndo = true
+            } catch {
+                problem = Problem(title: "Couldn't Undo Combine", message: error.localizedDescription)
+            }
+        }
+    }
+
     private func prefetchAroundSelection() async {
         let index = selectedIndex
         await store.load(selectedID)
@@ -237,6 +332,10 @@ struct JourneyDetailScreen: View {
             await store.load(journeys[neighbor].id)
         }
     }
+}
+
+enum JourneyDeletion {
+    static let message = "It moves to Recently Deleted in Settings for 7 days, then it's deleted for good. Any share links to it will stop working."
 }
 
 @Observable
@@ -296,6 +395,8 @@ final class JourneyDetailStore {
         return JourneyPhoto.describeCounts(photos: pending.count - videos, videos: videos)
     }
 
+    func isUploading(_ id: String) -> Bool { !entry(id).pendingUploads.isEmpty }
+
     func uploadError(_ id: String) -> String? { entry(id).uploadError }
 
     func clearUploadError(_ id: String) { entry(id).uploadError = nil }
@@ -308,11 +409,12 @@ final class JourneyDetailStore {
     }
 
     func load(_ id: String, force: Bool = false) async {
+        let entry = entry(id)
         if let pending = inFlight[id] {
             await pending.value
-            return
+            // Unless the journey changed while that was loading.
+            guard loadedGeneration[id] != generation, !entry.loadFailed, inFlight[id] == nil else { return }
         }
-        let entry = entry(id)
         guard force || entry.detail == nil || loadedGeneration[id] != generation else { return }
 
         let requestGeneration = generation
@@ -340,6 +442,12 @@ final class JourneyDetailStore {
 
     func markAllStale() {
         generation += 1
+    }
+
+    func forget(_ id: String) {
+        entry(id).detail = nil
+        loadedGeneration[id] = nil
+        markAllStale()
     }
 
     func uploadMedia(_ items: [PhotosPickerItem], to id: String) {
@@ -532,7 +640,9 @@ private struct JourneyStoryChrome: View {
     let safeArea: EdgeInsets
     let hasRoute: Bool
     let canAddPhotos: Bool
-    let uploadingLabel: String?
+    let canUndoCombine: Bool
+    let status: String?
+    let isBusy: Bool
     let onClose: () -> Void
     let onRename: () -> Void
     let onShare: () -> Void
@@ -540,6 +650,8 @@ private struct JourneyStoryChrome: View {
     let onOpenMap: () -> Void
     let onOpenRouteCard: () -> Void
     let onReplay: () -> Void
+    let onUndoCombine: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
         let progress = min(max((scrollState.offsets[selectedID] ?? 0) / 240, 0), 1)
@@ -567,8 +679,8 @@ private struct JourneyStoryChrome: View {
 
                     Spacer()
 
-                    if let uploadingLabel {
-                        uploadStatus(uploadingLabel)
+                    if let status {
+                        statusCapsule(status)
                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
 
@@ -590,9 +702,15 @@ private struct JourneyStoryChrome: View {
                             .disabled(!hasRoute)
                         Button("Route Card", systemImage: "map.fill", action: onOpenRouteCard)
                             .disabled(!hasRoute)
+                        if canUndoCombine {
+                            Button("Undo Combine", systemImage: "arrow.triangle.branch", action: onUndoCombine)
+                        }
+                        Divider()
+                        Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
                     } label: {
                         chromeIcon("ellipsis")
                     }
+                    .disabled(isBusy)
                     .menuStyle(.button)
                     .accessibilityLabel("Journey actions")
                 }
@@ -600,7 +718,7 @@ private struct JourneyStoryChrome: View {
                 .buttonBorderShape(.circle)
                 .padding(.horizontal, 20)
                 .padding(.top, safeArea.top + 6)
-                .animation(.smooth(duration: 0.3), value: uploadingLabel != nil)
+                .animation(.smooth(duration: 0.3), value: status != nil)
 
                 Spacer()
 
@@ -619,12 +737,12 @@ private struct JourneyStoryChrome: View {
             .frame(width: 26, height: 26)
     }
 
-    private func uploadStatus(_ label: String) -> some View {
+    private func statusCapsule(_ label: String) -> some View {
         HStack(spacing: 8) {
             ProgressView()
                 .controlSize(.small)
                 .tint(.white)
-            Text("Uploading \(label)")
+            Text(label)
                 .font(.montserrat(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
                 .contentTransition(.numericText())
@@ -1494,7 +1612,7 @@ private struct JourneyStoryDetails: View {
     }
 }
 
-private struct StoryStat: Identifiable {
+struct StoryStat: Identifiable {
     let label: String
     let value: String
     var unit = ""
@@ -1503,7 +1621,7 @@ private struct StoryStat: Identifiable {
     var id: String { label }
 }
 
-private struct StoryStatCell: View {
+struct StoryStatCell: View {
     let stat: StoryStat
 
     var body: some View {

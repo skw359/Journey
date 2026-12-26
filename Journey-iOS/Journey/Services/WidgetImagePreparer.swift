@@ -96,7 +96,7 @@ final class WidgetImagePreparer {
         }
 
         for shape in missing {
-            let request = RouteSnapshotRequest(journeyID: "widget-\(entry.id)", size: shape.size, insets: shape.insets, lineWidth: 4)
+            let request = RouteSnapshotRequest(journeyID: "widget-\(entry.id)", route: RouteSnapshotRequest.signature(of: route), size: shape.size, insets: shape.insets, lineWidth: 4)
             guard let map = await RouteSnapshotCache.shared.image(for: request, coordinates: route, scale: 3),
                   isCurrent() else { continue }
             if await Self.save(map, as: WidgetImages.mapName(entry, shape)) { hasNewPictures = true }

@@ -49,7 +49,7 @@ test('exports', { skip: h.skipReason() }, async (t) => {
         assert.ok(Array.isArray(res.data));
         assert.equal(res.data.length, 30);
         assert.deepEqual(Object.keys(res.data[0]).sort(), Object.keys((await owner.get(`/api/routes/${ids[0]}`)).data)
-            .filter((k) => !['totalPoints', 'isFullResolution'].includes(k)).sort());
+            .filter((k) => !['totalPoints', 'isFullResolution', 'canUndoCombine'].includes(k)).sort());
     });
 
     await t.test('GPX and GeoJSON for one journey', async () => {

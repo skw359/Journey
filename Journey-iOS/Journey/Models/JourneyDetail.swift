@@ -31,6 +31,8 @@ struct JourneyDetail: Codable {
     let waypoints: [JourneyWaypoint]?
     var photos: [JourneyPhoto]?
     let weather: JourneyWeather?
+    /// Missing from older servers.
+    var canUndoCombine: Bool?
 
     var viewableMedia: [JourneyPhoto] {
         (photos ?? []).filter { $0.isViewable }

@@ -93,13 +93,17 @@ final class SharesStub: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        Self.requests.append(Request(
-            method: request.httpMethod ?? "GET",
-            path: request.url?.path ?? "",
-            query: request.url?.query,
-            body: request.httpBody ?? request.httpBodyStream.map(Self.read) ?? Data(),
-            authorization: request.value(forHTTPHeaderField: "Authorization")
-        ))
+        let path = request.url?.path ?? ""
+        // The app hosting the tests may reload its journey list at any time.
+        if path.hasPrefix("/api/shares") {
+            Self.requests.append(Request(
+                method: request.httpMethod ?? "GET",
+                path: path,
+                query: request.url?.query,
+                body: request.httpBody ?? request.httpBodyStream.map(Self.read) ?? Data(),
+                authorization: request.value(forHTTPHeaderField: "Authorization")
+            ))
+        }
         let (status, json) = Self.answer
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
