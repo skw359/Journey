@@ -19,7 +19,7 @@ struct JourneyCategoryPill: View {
     static func label(for travelMode: String?) -> String {
         switch travelMode {
         case "foot": "WALK"
-        case "scooter": "SCOOTER"
+        case "scooter": "MICROMOBILITY"
         case "drive": "DRIVE"
         case "flight": "FLIGHT"
         default: "JOURNEY"

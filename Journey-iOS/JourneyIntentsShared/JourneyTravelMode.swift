@@ -15,7 +15,7 @@ enum JourneyTravelMode: String, AppEnum, CaseIterable {
 
     static let caseDisplayRepresentations: [JourneyTravelMode: DisplayRepresentation] = [
         .foot: DisplayRepresentation(title: "Walk", synonyms: ["Walking", "Walks", "On Foot", "A Walk"]),
-        .scooter: DisplayRepresentation(title: "Scooter", synonyms: ["Scooter Ride", "Scooter Rides", "Scooters", "Scootering"]),
+        .scooter: DisplayRepresentation(title: "Micromobility", synonyms: ["Micromobility Ride", "Micromobility Rides", "Scooter", "Scooter Ride", "Scooter Rides", "Scooters", "Scootering", "Bike", "Bike Ride", "Bike Rides", "Biking", "Cycling"]),
         .drive: DisplayRepresentation(title: "Drive", synonyms: ["Driving", "Drives", "A Drive", "Car", "Road Trip", "Road Trips"]),
         .train: DisplayRepresentation(title: "Train", synonyms: ["Trains", "Train Ride", "Train Rides", "Rail"]),
         .metro: DisplayRepresentation(title: "Metro", synonyms: ["Subway", "Metro Ride", "Metro Rides", "Underground", "Tube"]),
@@ -38,7 +38,7 @@ enum JourneyTravelMode: String, AppEnum, CaseIterable {
     var withArticle: String {
         switch self {
         case .foot: "a walk"
-        case .scooter: "a scooter ride"
+        case .scooter: "a micromobility ride"
         case .drive: "a drive"
         case .train: "a train ride"
         case .metro: "a metro ride"
@@ -50,7 +50,7 @@ enum JourneyTravelMode: String, AppEnum, CaseIterable {
     func counted(_ count: Int) -> String {
         let noun: String = switch self {
         case .foot: count == 1 ? "walk" : "walks"
-        case .scooter: count == 1 ? "scooter ride" : "scooter rides"
+        case .scooter: count == 1 ? "micromobility ride" : "micromobility rides"
         case .drive: count == 1 ? "drive" : "drives"
         case .train: count == 1 ? "train ride" : "train rides"
         case .metro: count == 1 ? "metro ride" : "metro rides"
