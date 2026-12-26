@@ -23,6 +23,11 @@ final class JourneyLibrary {
         }
         if isLoading { isLoading = false }
     }
+
+    /// Takes a deleted journey off the list before it reloads.
+    func remove(_ id: String) {
+        journeys.removeAll { $0.id == id }
+    }
 }
 
 struct JourneysScreen: View {
@@ -36,6 +41,14 @@ struct JourneysScreen: View {
     @State private var presentedJourney: JourneySummary?
     @State private var focus = JourneyFocus()
     @State private var needsReloadAfterDetail = false
+    @State private var deletedInDetail: String?
+    @State private var undoneInDetail: String?
+    @State private var journeyToDelete: JourneySummary?
+    /// The journeys picked to combine, or nil when not picking.
+    @State private var selection: Set<String>?
+    @State private var combinePlan: CombinePlan?
+    @State private var combinedID: String?
+    @State private var problem: Problem?
     @State private var titleState = JourneysTitleState()
     @State private var bannerYear: Int?
     @State private var reviewYear: ReviewYear?
@@ -52,7 +65,19 @@ struct JourneysScreen: View {
         UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
     }
 
+    private struct Problem {
+        let title: String
+        let message: String
+    }
+
     private var isSearchTab: Bool { searchText != nil }
+
+    private var isSelecting: Bool { selection != nil }
+
+    private var selectedJourneys: [JourneySummary] {
+        guard let selection else { return [] }
+        return library.journeys.filter { selection.contains($0.id) }
+    }
 
     private var query: String { searchText?.wrappedValue ?? "" }
 
@@ -109,23 +134,67 @@ struct JourneysScreen: View {
                         JourneysTitle(title: title, state: titleState)
                     }
                     .sharedBackgroundVisibility(.hidden)
+
+                    if isSelecting {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Cancel") { withAnimation { selection = nil } }
+                        }
+                        ToolbarItem(placement: .bottomBar) {
+                            Text(selectionLabel)
+                                .font(.montserrat(size: 14, weight: .medium))
+                                .fixedSize()
+                                .padding(.horizontal, 12)
+                        }
+                        ToolbarSpacer(.flexible, placement: .bottomBar)
+                        ToolbarItem(placement: .bottomBar) {
+                            Button("Combine", action: reviewSelection)
+                                .disabled(selectedJourneys.count < 2)
+                        }
+                    } else if !isSearchTab, library.journeys.count >= 2 {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Select") { withAnimation { selection = [] } }
+                        }
+                    }
                 }
+                .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
                 .modifier(JourneySearchField(text: searchText))
                 .fullScreenCover(item: $presentedJourney, onDismiss: {
                     focus.journeyID = nil
-                    guard needsReloadAfterDetail else { return }
-                    needsReloadAfterDetail = false
-                    Task { await library.load() }
+                    applyChangesFromDetail()
                 }) { journey in
                     JourneyDetailScreen(
                         journeys: orderedJourneys,
                         initialJourneyID: journey.id,
                         store: detailStore,
                         onSelectionChange: { focus.journeyID = $0 },
-                        onJourneyRenamed: { needsReloadAfterDetail = true }
+                        onJourneyRenamed: { needsReloadAfterDetail = true },
+                        onJourneyDeleted: { deletedInDetail = $0 },
+                        onCombineUndone: { undoneInDetail = $0 }
                     )
                     .modifier(ZoomFromFocusedCard(focus: focus, fallbackID: journey.id, namespace: journeyTransition))
                 }
+        }
+        .sheet(item: $combinePlan, onDismiss: finishCombining) { plan in
+            CombineJourneysSheet(plan: plan) { combinedID = $0 }
+        }
+        .alert(
+            "Delete Journey?",
+            isPresented: Binding(get: { journeyToDelete != nil }, set: { if !$0 { journeyToDelete = nil } }),
+            presenting: journeyToDelete
+        ) { journey in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { delete(journey) }
+        } message: { _ in
+            Text(JourneyDeletion.message)
+        }
+        .alert(
+            problem?.title ?? "",
+            isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
+            presenting: problem
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { problem in
+            Text(problem.message)
         }
         .task {
             await refresh()
@@ -246,16 +315,34 @@ struct JourneysScreen: View {
             YearReviewBanner(year: bannerYear) {
                 reviewYear = ReviewYear(year: bannerYear)
             }
+            .disabled(isSelecting)
+            .opacity(isSelecting ? 0.4 : 1)
         }
     }
 
     private func journeyButton(_ journey: JourneySummary, height: CGFloat = JourneyCardView.height) -> some View {
-        Button {
-            presentedJourney = journey
+        let isSelected = selection?.contains(journey.id) == true
+
+        return Button {
+            if isSelecting {
+                toggleSelection(journey)
+            } else {
+                presentedJourney = journey
+            }
         } label: {
             JourneyCardView(journey: journey, store: detailStore, height: height)
+                .overlay {
+                    if isSelecting { JourneySelectionMark(isSelected: isSelected) }
+                }
         }
         .buttonStyle(JourneyCardButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: JourneyCardView.cornerRadius, style: .continuous))
+        .contextMenu {
+            if !isSelecting {
+                Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete(journey) }
+            }
+        }
         .matchedTransitionSource(id: journey.id, in: journeyTransition) { source in
             source.clipShape(RoundedRectangle(cornerRadius: JourneyCardView.cornerRadius, style: .continuous))
         }
@@ -295,6 +382,84 @@ struct JourneysScreen: View {
         .padding(.top, 60)
     }
 
+    private var selectionLabel: String {
+        let count = selectedJourneys.count
+        return count == 0 ? "Select Journeys" : "\(count) Selected"
+    }
+
+    private func toggleSelection(_ journey: JourneySummary) {
+        guard var picked = selection else { return }
+        if picked.remove(journey.id) == nil {
+            guard selectedJourneys.count < CombinePlan.maxJourneys else {
+                problem = Problem(title: "That's the Limit", message: "You can combine up to \(CombinePlan.maxJourneys) journeys at once.")
+                return
+            }
+            picked.insert(journey.id)
+        }
+        selection = picked
+    }
+
+    private func reviewSelection() {
+        let journeys = selectedJourneys
+        guard !journeys.contains(where: { detailStore.isUploading($0.id) }) else {
+            problem = Problem(title: "Still Uploading", message: "Wait for these journeys' photos and videos to finish uploading before you combine them.")
+            return
+        }
+        combinePlan = CombinePlan(journeys)
+    }
+
+    /// Reloads even if it was cancelled: a combine that seemed to fail may have gone through.
+    private func finishCombining() {
+        Task {
+            guard let id = combinedID else {
+                await library.load()
+                return
+            }
+            combinedID = nil
+            withAnimation { selection = nil }
+            detailStore.forget(id)
+            await library.load()
+            guard let journey = library.journeys.first(where: { $0.id == id }) else { return }
+            present(journey)
+        }
+    }
+
+    private func confirmDelete(_ journey: JourneySummary) {
+        if detailStore.isUploading(journey.id) {
+            problem = Problem(title: "Still Uploading", message: "Wait for this journey's photos and videos to finish uploading before you delete it.")
+        } else {
+            journeyToDelete = journey
+        }
+    }
+
+    private func delete(_ journey: JourneySummary) {
+        Task {
+            do {
+                try await JourneyCatalog.shared.delete(journey.id)
+                withAnimation { library.remove(journey.id) }
+                await library.load()
+            } catch {
+                problem = Problem(title: "Couldn't Delete", message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func applyChangesFromDetail() {
+        guard needsReloadAfterDetail || deletedInDetail != nil || undoneInDetail != nil else { return }
+        if let id = deletedInDetail { withAnimation { library.remove(id) } }
+        if let id = undoneInDetail { detailStore.forget(id) }
+        needsReloadAfterDetail = false
+        deletedInDetail = nil
+        undoneInDetail = nil
+        Task { await library.load() }
+    }
+
+    private func present(_ journey: JourneySummary) {
+        library.selectedFilter = .all
+        focus.journeyID = journey.id
+        presentedJourney = journey
+    }
+
     private func refresh() async {
         if isSearchTab, !library.journeys.isEmpty { return }
 
@@ -315,9 +480,8 @@ struct JourneysScreen: View {
         }
         // Deleted since it was asked for: stay on the list.
         guard let journey = library.journeys.first(where: { $0.id == id }) else { return }
-        library.selectedFilter = .all
-        focus.journeyID = journey.id
-        presentedJourney = journey
+        selection = nil
+        present(journey)
     }
 
     private func revealRequestedJourney() {
@@ -330,9 +494,25 @@ struct JourneysScreen: View {
             .max(by: { ($0.startDate ?? .distantPast) < ($1.startDate ?? .distantPast) })
         else { return }
 
-        library.selectedFilter = .all
-        focus.journeyID = journey.id
-        presentedJourney = journey
+        selection = nil
+        present(journey)
+    }
+}
+
+private struct JourneySelectionMark: View {
+    let isSelected: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: JourneyCardView.cornerRadius, style: .continuous)
+            .strokeBorder(isSelected ? AppConstants.journeyGreen : .clear, lineWidth: 3)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(isSelected ? .black : .white, isSelected ? AppConstants.journeyGreen : .white)
+                    .shadow(color: .black.opacity(0.4), radius: 4)
+                    .padding(16)
+            }
+            .accessibilityHidden(true)
     }
 }
 

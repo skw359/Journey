@@ -74,17 +74,22 @@ final class JourneyRoutesStub: URLProtocol {
         let method: String
         let path: String
         let body: [String: String]?
+        let bodyData: Data?
+        let query: String?
         let authorization: String?
     }
 
     nonisolated(unsafe) static var requests: [Request] = []
     nonisolated(unsafe) static var patchStatus = 200
     nonisolated(unsafe) static var networkError: URLError?
+    /// Answers by "METHOD /path", ahead of the built-in ones.
+    nonisolated(unsafe) static var answers: [String: (Int, String)] = [:]
 
     static func reset() {
         requests = []
         patchStatus = 200
         networkError = nil
+        answers = [:]
     }
 
     /// As toApiSummary in server/db.js sends them, newest start first (ORDER BY start_time DESC).
@@ -110,13 +115,15 @@ final class JourneyRoutesStub: URLProtocol {
         let path = request.url?.path ?? ""
         let bodyData = request.httpBody ?? request.httpBodyStream.map(Self.read)
         let body = bodyData.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) }
-        Self.requests.append(Request(method: method, path: path, body: body, authorization: request.value(forHTTPHeaderField: "Authorization")))
+        Self.requests.append(Request(method: method, path: path, body: body, bodyData: bodyData, query: request.url?.query(), authorization: request.value(forHTTPHeaderField: "Authorization")))
 
         if let error = Self.networkError {
             client?.urlProtocol(self, didFailWithError: error)
             return
         }
+        let answer = Self.answers["\(method) \(path)"]
         let (status, data): (Int, Data) = switch (method, path) {
+        case _ where answer != nil: (answer!.0, Data(answer!.1.utf8))
         case ("GET", "/api/routes"): (200, Data(Self.routes.utf8))
         case ("PATCH", _): (Self.patchStatus, Data(#"{"message":"ok"}"#.utf8))
         default: (404, Data(#"{"error":"Not found"}"#.utf8))

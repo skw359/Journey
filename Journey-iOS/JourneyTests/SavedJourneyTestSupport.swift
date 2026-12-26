@@ -53,6 +53,11 @@ final class FakeJourneyServer {
     var fetchCount = 0
     var renames: [(String, String)] = []
     var modeChanges: [(String, String)] = []
+    var deleted: [String] = []
+    var restored: [String] = []
+    var combined: [([String], String)] = []
+    var undone: [(String, Bool)] = []
+    var published: [[JourneySummary]] = []
     var failure: Error?
     var account: String? = "account-a"
 
@@ -75,10 +80,28 @@ final class FakeJourneyServer {
                 setTravelMode: { id, mode in
                     if let failure = self.failure { throw failure }
                     self.modeChanges.append((id, mode))
+                },
+                delete: { id in
+                    if let failure = self.failure { throw failure }
+                    self.deleted.append(id)
+                    self.journeys.removeAll { $0.id == id }
+                },
+                restore: { trashID in
+                    if let failure = self.failure { throw failure }
+                    self.restored.append(trashID)
+                },
+                combine: { ids, name in
+                    if let failure = self.failure { throw failure }
+                    self.combined.append((ids, name))
+                    return ids[0]
+                },
+                undoCombine: { id, force in
+                    if let failure = self.failure { throw failure }
+                    self.undone.append((id, force))
                 }
             ),
             currentAccount: { self.account },
-            onFetch: { _, _ in }
+            onFetch: { journeys, _ in self.published.append(journeys) }
         )
     }
 }

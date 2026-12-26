@@ -14,6 +14,7 @@ struct SettingsScreen: View {
     @State private var showQRScanner = false
     @State private var showDisconnectAlert = false
     @State private var showRejectedCodeAlert = false
+    @State private var showRecentlyDeleted = false
     @State private var userProfile: APIService.Profile?
     @State private var scrollPosition = ScrollPosition()
 
@@ -60,6 +61,7 @@ struct SettingsScreen: View {
                                     recordingSection
                                     unitsSection
                                     searchSection
+                                    journeysSection
                                 }
                                 .frame(maxWidth: .infinity)
                             }
@@ -68,6 +70,7 @@ struct SettingsScreen: View {
                             recordingSection
                             unitsSection
                             searchSection
+                            journeysSection
                             pairingSection
                             uploadsSection
                         }
@@ -107,6 +110,9 @@ struct SettingsScreen: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showRecentlyDeleted) {
+            RecentlyDeletedScreen()
         }
         .alert("Couldn't pair", isPresented: $showRejectedCodeAlert) {
             Button("OK", role: .cancel) {}
@@ -188,6 +194,23 @@ struct SettingsScreen: View {
                 Task { _ = try? await JourneyCatalog.shared.journeys(maxAge: 0) }
             } else {
                 JourneySpotlight.shared.removeAll()
+            }
+        }
+    }
+
+    private var journeysSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsSectionHeader(title: "Journeys")
+
+            SettingsSection {
+                SettingsLink(
+                    icon: "trash.fill",
+                    iconColor: AppConstants.journeyGreen,
+                    label: "Recently Deleted",
+                    detail: "Restore journeys deleted in the last 7 days."
+                ) {
+                    showRecentlyDeleted = true
+                }
             }
         }
     }
@@ -439,6 +462,46 @@ struct SettingsToggle: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            SettingsLabel(icon: icon, iconColor: iconColor, label: label, detail: detail)
+            Toggle("", isOn: $isOn)
+                .labelsHidden()
+                .tint(AppConstants.journeyGreen)
+        }
+        .padding(.vertical, 10)
+    }
+}
+
+/// A row that opens another screen.
+private struct SettingsLink: View {
+    let icon: String
+    let iconColor: Color
+    let label: String
+    let detail: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                SettingsLabel(icon: icon, iconColor: iconColor, label: label, detail: detail)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.35))
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SettingsLabel: View {
+    let icon: String
+    let iconColor: Color
+    let label: String
+    let detail: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(iconColor.opacity(0.15))
                 .frame(width: 32, height: 32)
@@ -457,12 +520,9 @@ struct SettingsToggle: View {
                         .foregroundColor(AppConstants.secondaryText)
                 }
             }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Toggle("", isOn: $isOn)
-                .labelsHidden()
-                .tint(AppConstants.journeyGreen)
         }
-        .padding(.vertical, 10)
     }
 }
 

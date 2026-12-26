@@ -31,6 +31,8 @@ enum JourneyIntentError: Error, Equatable, CustomLocalizedStringResourceConverti
             }
         case APIError.serverError(let status, _):
             self = status == 404 ? .journeyNotFound : .serverUnavailable
+        case APIError.serverOutdated, APIError.editedSinceCombine:
+            self = .failed
         case APIError.networkError, is URLError:
             self = .offline
         default:

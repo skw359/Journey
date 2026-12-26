@@ -8,6 +8,10 @@ enum APIError: Error, LocalizedError {
     case invalidURL
     case httpError(Int)
     case serverError(Int, String)
+    /// The server is from before paired phones were allowed to do this.
+    case serverOutdated
+    /// Undoing a combine would bring back points deleted since. Can be forced.
+    case editedSinceCombine
     case decodingError(Error)
     case networkError(Error)
 
@@ -17,6 +21,8 @@ enum APIError: Error, LocalizedError {
         case .invalidURL: return "Invalid URL"
         case .httpError(let code): return "HTTP error \(code)"
         case .serverError(_, let message): return message
+        case .serverOutdated: return "Update your Journey server to do this on your phone."
+        case .editedSinceCombine: return "Points were deleted from this journey after it was combined."
         case .decodingError(let err): return "Decoding error: \(err.localizedDescription)"
         case .networkError(let err): return err.localizedDescription
         }
@@ -165,11 +171,79 @@ final class APIService: Sendable {
         }
     }
 
+    /// Moves it to Recently Deleted.
     func deleteJourney(id: String) async throws {
-        let request = try authenticatedRequest(path: "/api/routes/\(id)", method: "DELETE")
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw APIError.httpError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        _ = try await checkedData(for: authenticatedRequest(path: "/api/routes/\(id)", method: "DELETE"))
+    }
+
+    func fetchTrash() async throws -> [TrashedJourney] {
+        let data = try await managementData(path: "/api/routes/trash")
+        do {
+            return try JSONDecoder().decode([TrashedJourney].self, from: data)
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
+    func fetchTrashDetail(id: String, maxPoints: Int = 200) async throws -> JourneyDetail {
+        let data = try await managementData(path: "/api/routes/trash/\(id)?maxPoints=\(maxPoints)")
+        do {
+            return try JSONDecoder().decode(JourneyDetail.self, from: data)
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
+    func restoreTrashedJourney(id: String) async throws {
+        _ = try await managementData(path: "/api/routes/trash/\(id)/restore", method: "POST")
+    }
+
+    func permanentlyDeleteTrashedJourney(id: String) async throws {
+        _ = try await managementData(path: "/api/routes/trash/\(id)", method: "DELETE")
+    }
+
+    func emptyTrash() async throws {
+        _ = try await managementData(path: "/api/routes/trash", method: "DELETE")
+    }
+
+    private struct CombineRequest: Encodable {
+        let journeyIds: [String]
+        let name: String
+        let timeZone: String
+    }
+
+    private struct CombineResponse: Decodable {
+        struct Route: Decodable { let id: String }
+        let route: Route
+    }
+
+    /// Returns the ID of the combined journey, which is the earliest one's.
+    func combineJourneys(ids: [String], name: String) async throws -> String {
+        let body = try JSONEncoder().encode(CombineRequest(journeyIds: ids, name: name, timeZone: TimeZone.current.identifier))
+        let data = try await managementData(path: "/api/routes/combine", method: "POST", body: body)
+        do {
+            return try JSONDecoder().decode(CombineResponse.self, from: data).route.id
+        } catch {
+            throw APIError.decodingError(error)
+        }
+    }
+
+    /// `force` goes ahead even though it brings back points deleted since combining.
+    func undoCombine(id: String, force: Bool) async throws {
+        let body = try JSONEncoder().encode(["force": force])
+        _ = try await managementData(path: "/api/routes/\(id)/undo-combine", method: "POST", body: body)
+    }
+
+    /// For the routes that older servers keep to the web app.
+    private func managementData(path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+        var request = try authenticatedRequest(path: path, method: method)
+        request.httpBody = body
+        // Long journeys take the server a while to combine.
+        request.timeoutInterval = 60
+        do {
+            return try await checkedData(for: request)
+        } catch APIError.serverError(403, _), APIError.httpError(403) {
+            throw APIError.serverOutdated
         }
     }
 
@@ -227,6 +301,7 @@ final class APIService: Sendable {
 
     private struct ErrorResponse: Decodable {
         let error: String
+        var code: String?
     }
 
     func uploadMedia(
@@ -306,8 +381,9 @@ final class APIService: Sendable {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200...299).contains(status) else {
-            if let message = try? JSONDecoder().decode(ErrorResponse.self, from: data).error {
-                throw APIError.serverError(status, message)
+            if let failure = try? JSONDecoder().decode(ErrorResponse.self, from: data) {
+                if failure.code == "edited_since_combine" { throw APIError.editedSinceCombine }
+                throw APIError.serverError(status, failure.error)
             }
             throw APIError.httpError(status)
         }

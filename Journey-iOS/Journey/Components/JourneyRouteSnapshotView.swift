@@ -11,11 +11,13 @@ struct JourneyRouteSnapshotView: View {
 
     @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
+    @State private var imageRoute: Int?
 
     var body: some View {
         GeometryReader { geometry in
-            let request = RouteSnapshotRequest(journeyID: journeyID, size: geometry.size, insets: insets, lineWidth: lineWidth)
-            let shown = image ?? RouteSnapshotCache.shared.cachedImage(for: request)
+            let route = RouteSnapshotRequest.signature(of: coordinates)
+            let request = RouteSnapshotRequest(journeyID: journeyID, route: route, size: geometry.size, insets: insets, lineWidth: lineWidth)
+            let shown = (imageRoute == route ? image : nil) ?? RouteSnapshotCache.shared.cachedImage(for: request)
 
             Color.clear
                 .overlay {
@@ -25,31 +27,40 @@ struct JourneyRouteSnapshotView: View {
                             .transition(.opacity)
                     }
                 }
-                .task(id: TaskID(request: request, pointCount: coordinates.count)) {
+                .task(id: request) {
                     let size = request.size
                     guard shown == nil, size.width > 0, size.height > 0, coordinates.count >= 2 else { return }
                     let rendered = await RouteSnapshotCache.shared.image(for: request, coordinates: coordinates, scale: displayScale)
                     guard !Task.isCancelled else { return }
-                    withAnimation(.easeOut(duration: 0.35)) { image = rendered }
+                    withAnimation(.easeOut(duration: 0.35)) {
+                        image = rendered
+                        imageRoute = route
+                    }
                 }
         }
-    }
-
-    private struct TaskID: Equatable {
-        let request: RouteSnapshotRequest
-        let pointCount: Int
     }
 }
 
 struct RouteSnapshotRequest: Equatable {
     let journeyID: String
+    /// Combining journeys gives an ID a different route.
+    let route: Int
     let size: CGSize
     let insets: UIEdgeInsets
     let lineWidth: CGFloat
 
+    static func signature(of coordinates: [CLLocationCoordinate2D]) -> Int {
+        var hasher = Hasher()
+        for coordinate in coordinates {
+            hasher.combine(coordinate.latitude)
+            hasher.combine(coordinate.longitude)
+        }
+        return hasher.finalize()
+    }
+
     fileprivate var cacheKey: NSString {
         let padding = [insets.top, insets.left, insets.bottom, insets.right].map { String(Int($0)) }.joined(separator: ",")
-        return "\(journeyID)@\(Int(size.width))x\(Int(size.height))[\(padding)]\(lineWidth)" as NSString
+        return "\(journeyID)#\(route)@\(Int(size.width))x\(Int(size.height))[\(padding)]\(lineWidth)" as NSString
     }
 }
 
