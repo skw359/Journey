@@ -48,8 +48,9 @@ function sendHttpError(res, err) {
     return res.status(err.status).json({ error: err.message, ...err.extra });
 }
 
-// Paired devices (bearer tokens) may list, view, rename, re-mode and trash journeys. Every
-// other route in this file takes webOnly; tests/auth.test.js fails if one is missed.
+// Paired devices (bearer tokens) may list, view, rename, re-mode, trash and combine journeys, and
+// manage Recently Deleted. Every other route in this file takes webOnly; tests/auth.test.js fails
+// if one is missed.
 function webOnly(req, res, next) {
     if (req.authMethod === 'session') return next();
     res.status(403).json({ error: 'Paired devices cannot do this; use the web app' });
@@ -59,8 +60,19 @@ function newWaypointId() {
     return `wp-${crypto.randomBytes(8).toString('hex')}`;
 }
 
+// null (all points) unless it's a number.
+function parseMaxPoints(raw) {
+    const parsed = raw != null ? Number.parseInt(raw, 10) : null;
+    return Number.isFinite(parsed) ? Math.max(parsed, 0) : null;
+}
+
 function trackSignature(coordinates) {
     return crypto.createHash('sha256').update(JSON.stringify(coordinates || [])).digest('hex');
+}
+
+async function canUndoCombine(db, routeId) {
+    const { rows } = await db.query('SELECT 1 FROM journey_backups WHERE combined_journey_id = $1 LIMIT 1', [routeId]);
+    return rows.length > 0;
 }
 
 async function loadRouteDetail(db, routeId) {
@@ -72,7 +84,7 @@ async function loadRouteDetail(db, routeId) {
     const { rows: photos } = await db.query(
         'SELECT * FROM photos WHERE route_id = $1 ORDER BY uploaded_at ASC', [routeId]
     );
-    return toApiRoute(route, waypoints, photos);
+    return { ...toApiRoute(route, waypoints, photos), canUndoCombine: await canUndoCombine(db, routeId) };
 }
 
 function statsColumns(stats) {
@@ -274,7 +286,7 @@ router.post('/name-suggestions/apply', webOnly, express.json({ limit: '1mb' }), 
 // Declared before "/:id" so "trash" is never captured as a route id.
 
 // GET /api/routes/trash — list trashed journeys (lazily purges expired ones first)
-router.get('/trash', webOnly, async (req, res) => {
+router.get('/trash', async (req, res) => {
     try {
         await withTenantClient(req.userId, async (db) => {
             await purgeExpiredTrash(db);
@@ -288,7 +300,7 @@ router.get('/trash', webOnly, async (req, res) => {
 });
 
 // DELETE /api/routes/trash — permanently empty Trash
-router.delete('/trash', webOnly, async (req, res) => {
+router.delete('/trash', async (req, res) => {
     try {
         await withTenantClient(req.userId, async (db) => {
             const removed = await emptyTrash(db);
@@ -301,12 +313,12 @@ router.delete('/trash', webOnly, async (req, res) => {
 });
 
 // GET /api/routes/trash/:trashId — full detail of a single trashed journey
-router.get('/trash/:trashId', webOnly, async (req, res) => {
+router.get('/trash/:trashId', async (req, res) => {
     try {
         await withTenantClient(req.userId, async (db) => {
             const detail = await getTrashDetail(db, req.params.trashId);
             if (!detail) return res.status(404).json({ error: 'Trashed journey not found' });
-            res.json(detail);
+            res.json(sampleRoute(detail, parseMaxPoints(req.query.maxPoints)));
         });
     } catch (err) {
         log.error('GET /api/routes/trash/:trashId error:', err);
@@ -315,7 +327,7 @@ router.get('/trash/:trashId', webOnly, async (req, res) => {
 });
 
 // POST /api/routes/trash/:trashId/restore — restore a trashed journey to the active list
-router.post('/trash/:trashId/restore', webOnly, async (req, res) => {
+router.post('/trash/:trashId/restore', async (req, res) => {
     try {
         const restored = await withTenantTransaction(req.userId, (db) => restoreTrashedJourney(db, req.params.trashId));
         if (!restored) return res.status(404).json({ error: 'Trashed journey not found' });
@@ -335,7 +347,7 @@ router.post('/trash/:trashId/restore', webOnly, async (req, res) => {
 });
 
 // DELETE /api/routes/trash/:trashId — permanently delete a single trashed journey
-router.delete('/trash/:trashId', webOnly, async (req, res) => {
+router.delete('/trash/:trashId', async (req, res) => {
     try {
         await withTenantClient(req.userId, async (db) => {
             const ok = await permanentlyDeleteTrash(db, req.params.trashId);
@@ -350,18 +362,14 @@ router.delete('/trash/:trashId', webOnly, async (req, res) => {
 
 router.get('/:id', async (req, res) => {
     try {
-        const parsedMaxPoints = req.query.maxPoints != null
-            ? Number.parseInt(req.query.maxPoints, 10)
-            : null;
-        const maxPoints = Number.isFinite(parsedMaxPoints)
-            ? Math.max(parsedMaxPoints, 0)
-            : null;
+        const maxPoints = parseMaxPoints(req.query.maxPoints);
 
         await withTenantClient(req.userId, async (db) => {
-            const [routeResult, waypointsResult, photosResult] = await Promise.all([
+            const [routeResult, waypointsResult, photosResult, undoable] = await Promise.all([
                 db.query('SELECT * FROM routes WHERE id = $1', [req.params.id]),
                 db.query('SELECT * FROM waypoints WHERE route_id = $1 ORDER BY "timestamp" ASC', [req.params.id]),
                 db.query('SELECT * FROM photos WHERE route_id = $1 ORDER BY uploaded_at ASC', [req.params.id]),
+                canUndoCombine(db, req.params.id),
             ]);
 
             if (routeResult.rows.length === 0) {
@@ -369,7 +377,7 @@ router.get('/:id', async (req, res) => {
             }
 
             const route = toApiRoute(routeResult.rows[0], waypointsResult.rows, photosResult.rows);
-            res.json(sampleRoute(route, maxPoints));
+            res.json({ ...sampleRoute(route, maxPoints), canUndoCombine: undoable });
         });
     } catch (err) {
         log.error('GET /api/routes/:id error:', err);
@@ -565,7 +573,7 @@ router.patch('/:id/waypoints/:wpId', webOnly, express.json(), async (req, res) =
 });
 
 // POST /api/routes/combine — merges into the earliest journey, interleaving points by time.
-router.post('/combine', webOnly, express.json(), async (req, res) => {
+router.post('/combine', express.json(), async (req, res) => {
     const { journeyIds, name } = req.body || {};
     const timeZone = parseTimeZone(req.body?.timeZone) || undefined;
 
@@ -679,7 +687,7 @@ router.post('/combine', webOnly, express.json(), async (req, res) => {
 // POST /api/routes/:id/undo-combine { force? }
 // Later photo/waypoint changes are kept (new photos go to the earliest journey). Refused
 // with 409 if the combined track was edited since, unless force is set.
-router.post('/:id/undo-combine', webOnly, express.json(), async (req, res) => {
+router.post('/:id/undo-combine', express.json(), async (req, res) => {
     const combinedId = req.params.id;
     const force = req.body?.force === true;
 

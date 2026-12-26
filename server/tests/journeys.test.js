@@ -180,6 +180,29 @@ test('journey editing and lifecycle', { skip: h.skipReason() }, async (t) => {
         assert.equal(forced.status, 200);
     });
 
+    await t.test('a paired device can combine journeys and undo it later', async () => {
+        const token = await owner.post('/api/pairing/tokens', { json: { label: 'iPhone' } });
+        const phone = h.agent(origin, { bearer: token.data.token });
+        const a = await upload({ count: 120, start: Date.UTC(2025, 7, 11) });
+        const b = await upload({ count: 120, start: Date.UTC(2025, 7, 12) });
+        assert.equal((await phone.get(`/api/routes/${a.id}`)).data.canUndoCombine, false);
+
+        const combined = await phone.post('/api/routes/combine', { json: { journeyIds: [b.id, a.id], name: 'Both days' } });
+        assert.equal(combined.status, 200, combined.text);
+        assert.equal(combined.data.route.canUndoCombine, true);
+        assert.equal((await phone.get(`/api/routes/${a.id}?maxPoints=50`)).data.canUndoCombine, true, 'still known on a later visit');
+        assert.equal((await phone.get(`/api/routes/${b.id}`)).status, 404);
+
+        // Deleting and restoring the combined journey keeps the undo.
+        const trashed = await phone.delete(`/api/routes/${a.id}`);
+        assert.equal((await phone.post(`/api/routes/trash/${trashed.data.trashId}/restore`)).status, 200);
+        assert.equal((await phone.get(`/api/routes/${a.id}`)).data.canUndoCombine, true);
+
+        assert.equal((await phone.post(`/api/routes/${a.id}/undo-combine`)).status, 200);
+        assert.equal((await phone.get(`/api/routes/${a.id}`)).data.canUndoCombine, false);
+        assert.equal((await phone.get(`/api/routes/${b.id}`)).status, 200);
+    });
+
     await t.test('restoring onto an existing journey reports a conflict', async () => {
         const j = await upload({ count: 150 });
         const trashed = await owner.delete(`/api/routes/${j.id}`);

@@ -273,9 +273,8 @@ test('accounts, admin settings and tokens', { skip: h.skipReason() }, async (t) 
         const phone = h.agent(origin, { bearer: created.data.token });
         assert.equal((await phone.get('/api/routes')).status, 200);
         assert.equal((await phone.get('/api/auth/me')).data.username, admin.user?.username ?? 'racer' + results.findIndex((r) => r.status === 201));
-        assert.equal((await phone.get('/api/routes/trash')).status, 403);
-        assert.equal((await phone.delete('/api/routes/trash')).status, 403);
-        assert.equal((await phone.post('/api/routes/combine', { json: { journeyIds: ['a', 'b'] } })).status, 403);
+        assert.equal((await phone.get('/api/routes/name-suggestions')).status, 403);
+        assert.equal((await phone.post('/api/routes/backfill-cities')).status, 403);
         assert.equal((await phone.get('/api/settings/units')).status, 401);
         assert.equal((await phone.get('/api/fun-stats')).status, 401);
         assert.equal((await phone.get('/api/year-in-review')).status, 200, 'the app shows Year in Review');
@@ -287,16 +286,33 @@ test('accounts, admin settings and tokens', { skip: h.skipReason() }, async (t) 
         const doomed = await h.uploadJourney(admin, h.journeyZip(h.lineRows({ count: 150, lat: 52 })));
         assert.equal(doomed.status, 201);
         assert.equal((await phone.delete(`/api/routes/${doomed.data.id}`)).status, 200, 'a device may move a journey to Trash');
-        for (const spelling of ['TRASH', 'Trash', 'trash/', 'TRASH/']) {
+        for (const spelling of ['NAME-SUGGESTIONS', 'Name-Suggestions', 'name-suggestions/', 'Cities-Status', 'cities-status/']) {
             assert.equal((await phone.get(`/api/routes/${spelling}`)).status, 403, `GET ${spelling}`);
-            assert.equal((await phone.delete(`/api/routes/${spelling}`)).status, 403, `DELETE ${spelling}`);
         }
-        assert.equal((await phone.get('/api/routes/Cities-Status')).status, 403);
-        assert.equal((await phone.post('/api/routes/COMBINE', { json: { journeyIds: ['a', 'b'] } })).status, 403);
-        const trash = await admin.get('/api/routes/trash');
-        assert.equal(trash.data.length, 1, 'Recently Deleted was not emptied');
-        assert.equal((await phone.delete(`/api/routes/trash/${trash.data[0].id}`)).status, 403);
-        assert.equal((await admin.get('/api/routes/trash')).data.length, 1);
+        assert.equal((await phone.delete(`/api/routes/${doomed.data.id}/POINTS/0`)).status, 403);
+
+        // A device manages its own account's Recently Deleted, and nobody else's.
+        const trash = await phone.get('/api/routes/trash');
+        assert.equal(trash.status, 200);
+        assert.deepEqual(trash.data.map((entry) => entry.routeId), [doomed.data.id]);
+        const trashPath = `/api/routes/trash/${trash.data[0].id}`;
+        const otherToken = await second.post('/api/pairing/tokens', { json: {} });
+        const otherPhone = h.agent(origin, { bearer: otherToken.data.token });
+        assert.deepEqual((await otherPhone.get('/api/routes/trash')).data, []);
+        assert.equal((await otherPhone.get(trashPath)).status, 404);
+        assert.equal((await otherPhone.post(`${trashPath}/restore`)).status, 404);
+        assert.equal((await otherPhone.delete(trashPath)).status, 404);
+        assert.equal((await otherPhone.delete('/api/routes/trash')).data.removed, 0);
+
+        const preview = await phone.get(`${trashPath}?maxPoints=20`);
+        assert.equal(preview.data.coordinates.length, 20);
+        assert.equal(preview.data.totalPoints, 150);
+        assert.equal(preview.data.trash.origin, 'user_deleted');
+        assert.equal((await phone.post(`${trashPath}/restore`)).status, 200);
+        assert.equal((await phone.get(`/api/routes/${doomed.data.id}`)).status, 200, 'restored');
+        const again = await phone.delete(`/api/routes/${doomed.data.id}`);
+        assert.equal((await phone.delete(`/api/routes/trash/${again.data.trashId}`)).status, 200);
+        assert.equal((await admin.get('/api/routes/trash')).data.length, 0);
 
         // A QR code nobody scanned stops working.
         const unscanned = await admin.post('/api/pairing/tokens', { json: {} });
@@ -334,7 +350,9 @@ test('accounts, admin settings and tokens', { skip: h.skipReason() }, async (t) 
 
     await t.test('every journeys route is web-only unless listed here', () => {
         // A new route under /api/routes has to be added to this list or take webOnly.
-        const deviceRoutes = new Set(['GET /', 'GET /:id', 'PATCH /:id/name', 'PATCH /:id/travel-mode', 'DELETE /:id']);
+        const deviceRoutes = new Set(['GET /', 'GET /:id', 'PATCH /:id/name', 'PATCH /:id/travel-mode', 'DELETE /:id',
+            'GET /trash', 'DELETE /trash', 'GET /trash/:trashId', 'POST /trash/:trashId/restore', 'DELETE /trash/:trashId',
+            'POST /combine', 'POST /:id/undo-combine']);
         const journeys = require('../routes/journeys');
         const seen = new Set();
         for (const layer of journeys.stack) {
