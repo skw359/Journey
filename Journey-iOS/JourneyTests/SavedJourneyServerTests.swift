@@ -82,7 +82,6 @@ final class JourneyRoutesStub: URLProtocol {
     nonisolated(unsafe) static var requests: [Request] = []
     nonisolated(unsafe) static var patchStatus = 200
     nonisolated(unsafe) static var networkError: URLError?
-    /// Answers by "METHOD /path", ahead of the built-in ones.
     nonisolated(unsafe) static var answers: [String: (Int, String)] = [:]
 
     static func reset() {

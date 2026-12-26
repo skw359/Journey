@@ -60,7 +60,6 @@ function newWaypointId() {
     return `wp-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-// null (all points) unless it's a number.
 function parseMaxPoints(raw) {
     const parsed = raw != null ? Number.parseInt(raw, 10) : null;
     return Number.isFinite(parsed) ? Math.max(parsed, 0) : null;

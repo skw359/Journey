@@ -471,7 +471,6 @@ struct SettingsToggle: View {
     }
 }
 
-/// A row that opens another screen.
 private struct SettingsLink: View {
     let icon: String
     let iconColor: Color

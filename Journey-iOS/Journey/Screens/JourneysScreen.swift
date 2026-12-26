@@ -24,7 +24,6 @@ final class JourneyLibrary {
         if isLoading { isLoading = false }
     }
 
-    /// Takes a deleted journey off the list before it reloads.
     func remove(_ id: String) {
         journeys.removeAll { $0.id == id }
     }
@@ -44,7 +43,6 @@ struct JourneysScreen: View {
     @State private var deletedInDetail: String?
     @State private var undoneInDetail: String?
     @State private var journeyToDelete: JourneySummary?
-    /// The journeys picked to combine, or nil when not picking.
     @State private var selection: Set<String>?
     @State private var combinePlan: CombinePlan?
     @State private var combinedID: String?

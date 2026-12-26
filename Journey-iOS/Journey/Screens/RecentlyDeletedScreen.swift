@@ -1,5 +1,3 @@
-// Recently Deleted: restore journeys, or delete them for good before their 7 days are up.
-
 import SwiftUI
 
 @Observable

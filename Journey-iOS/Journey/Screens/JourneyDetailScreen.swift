@@ -11,7 +11,6 @@ struct JourneyDetailScreen: View {
     let store: JourneyDetailStore
     let onSelectionChange: ((String) -> Void)?
     let onJourneyRenamed: (() -> Void)?
-    /// Called just before the screen closes itself.
     let onJourneyDeleted: ((String) -> Void)?
     let onCombineUndone: ((String) -> Void)?
 
@@ -445,7 +444,6 @@ final class JourneyDetailStore {
         generation += 1
     }
 
-    /// For when an ID now has a different route, after combining or undoing it.
     func forget(_ id: String) {
         entry(id).detail = nil
         loadedGeneration[id] = nil

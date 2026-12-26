@@ -1,5 +1,3 @@
-// A journey in Recently Deleted, as the server lists it.
-
 import Foundation
 
 struct TrashedJourney: Decodable, Identifiable, Hashable {
@@ -20,7 +18,6 @@ struct TrashedJourney: Decodable, Identifiable, Hashable {
 
     var startDate: Date? { startTime.flatMap { ISODateParser.date(from: $0) } }
 
-    /// Why it's here. The server also puts recordings it didn't keep in Recently Deleted.
     var reason: String {
         switch origin {
         case "rejected_short": "Too short to keep"

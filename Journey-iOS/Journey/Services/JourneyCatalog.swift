@@ -130,13 +130,11 @@ final class JourneyCatalog {
         onFetch(journeys, cache.account)
     }
 
-    /// Takes a Recently Deleted entry's ID, not the journey's.
     func restore(trashID: String) async throws {
         defer { forgetList(announce: true) }
         try await api.restore(trashID)
     }
 
-    /// Returns the combined journey's ID.
     func combine(_ ids: [String], name rawName: String) async throws -> String {
         let name = try JourneyName.validated(rawName)
         // Even after an error: the server may have finished after the request timed out.

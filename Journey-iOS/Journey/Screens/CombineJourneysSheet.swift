@@ -1,10 +1,7 @@
-// Confirms combining the picked journeys and names the result.
-
 import SwiftUI
 
 struct CombineJourneysSheet: View {
     let plan: CombinePlan
-    /// Gets the combined journey's ID.
     let onCombined: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss

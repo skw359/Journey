@@ -1,5 +1,3 @@
-// The journeys picked to combine, in the order the server will join them.
-
 import Foundation
 
 struct CombinePlan: Identifiable {
@@ -18,7 +16,6 @@ struct CombinePlan: Identifiable {
         }
     }
 
-    /// The combined journey keeps the earliest one's name unless it's given another.
     var suggestedName: String { journeys.first?.displayName ?? "" }
 
     /// Time between the end of everything up to this journey and the start of the next one.

@@ -1,5 +1,3 @@
-// A look at a deleted journey before restoring it or deleting it for good.
-
 import SwiftUI
 
 struct TrashedJourneyScreen: View {

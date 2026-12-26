@@ -8,9 +8,7 @@ enum APIError: Error, LocalizedError {
     case invalidURL
     case httpError(Int)
     case serverError(Int, String)
-    /// The server is from before paired phones were allowed to do this.
     case serverOutdated
-    /// Undoing a combine would bring back points deleted since. Can be forced.
     case editedSinceCombine
     case decodingError(Error)
     case networkError(Error)
@@ -171,7 +169,6 @@ final class APIService: Sendable {
         }
     }
 
-    /// Moves it to Recently Deleted.
     func deleteJourney(id: String) async throws {
         _ = try await checkedData(for: authenticatedRequest(path: "/api/routes/\(id)", method: "DELETE"))
     }
@@ -217,7 +214,6 @@ final class APIService: Sendable {
         let route: Route
     }
 
-    /// Returns the ID of the combined journey, which is the earliest one's.
     func combineJourneys(ids: [String], name: String) async throws -> String {
         let body = try JSONEncoder().encode(CombineRequest(journeyIds: ids, name: name, timeZone: TimeZone.current.identifier))
         let data = try await managementData(path: "/api/routes/combine", method: "POST", body: body)
@@ -228,7 +224,6 @@ final class APIService: Sendable {
         }
     }
 
-    /// `force` goes ahead even though it brings back points deleted since combining.
     func undoCombine(id: String, force: Bool) async throws {
         let body = try JSONEncoder().encode(["force": force])
         _ = try await managementData(path: "/api/routes/\(id)/undo-combine", method: "POST", body: body)
@@ -238,7 +233,6 @@ final class APIService: Sendable {
     private func managementData(path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         var request = try authenticatedRequest(path: path, method: method)
         request.httpBody = body
-        // Long journeys take the server a while to combine.
         request.timeoutInterval = 60
         do {
             return try await checkedData(for: request)
