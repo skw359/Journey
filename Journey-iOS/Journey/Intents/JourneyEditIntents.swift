@@ -56,7 +56,7 @@ struct RenameJourneyIntent: AppIntent {
 struct SetJourneyTravelModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Travel Mode"
     static let description = IntentDescription(
-        "Changes how a saved journey was traveled: walk, scooter, drive, train, metro or flight. Leave Journey empty to change your last journey.",
+        "Changes how a saved journey was traveled: walk, micromobility, drive, train, metro or flight. Leave Journey empty to change your last journey.",
         categoryName: "Journeys"
     )
 
