@@ -155,7 +155,7 @@ private struct ReplayStats: View {
     }
 }
 
-private enum ReplayClock {
+enum ReplayClock {
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"

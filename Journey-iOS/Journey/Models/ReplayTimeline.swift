@@ -43,7 +43,7 @@ final class ReplayTimeline {
     let hasClock: Bool
     let lineLength: Double
     private let times: [TimeInterval]
-    private let elapsedTimes: [TimeInterval]
+    let elapsedTimes: [TimeInterval]
     private let miles: [Double]
     private let lineFractions: [Double]
     private let elevations: [Double?]
@@ -97,6 +97,12 @@ final class ReplayTimeline {
         self.lineFractions = length > 0 ? lengths.map { $0 / length } : lengths
         self.elevations = ReplayTimeline.usable(elevationsM, count: count)
         self.speeds = ReplayTimeline.usable(speedsMph, count: count)
+    }
+
+    var stops: [(first: Int, last: Int)] {
+        Self.idleSpans(points: points, times: times).filter {
+            points[$0.first].distance(to: points[$0.last]) <= Self.stopRadiusMeters
+        }
     }
 
     func sample(at elapsed: TimeInterval) -> ReplaySample {
@@ -240,7 +246,7 @@ final class ReplayTimeline {
         (series.count == count && series.contains(where: { $0 != nil })) ? series : []
     }
 
-    private static func locate(_ value: Double, in series: [Double]) -> (index: Int, fraction: Double) {
+    static func locate(_ value: Double, in series: [Double]) -> (index: Int, fraction: Double) {
         var low = 0
         var high = series.count - 1
         while high - low > 1 {
@@ -259,7 +265,7 @@ final class ReplayTimeline {
         return mix(a, b, f)
     }
 
-    private static func mix(_ a: Double, _ b: Double, _ f: Double) -> Double {
+    static func mix(_ a: Double, _ b: Double, _ f: Double) -> Double {
         a + (b - a) * f
     }
 }

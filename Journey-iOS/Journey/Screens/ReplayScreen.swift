@@ -6,7 +6,7 @@ struct ReplayScreen: View {
     let detail: JourneyDetail
     let store: JourneyDetailStore
 
-    private static let trackPoints = 4000
+    static let trackPoints = 4000
 
     @State private var player: ReplayPlayer?
     @State private var camera = ReplayCamera.wholeRoute
@@ -14,6 +14,7 @@ struct ReplayScreen: View {
     @AppStorage(AppConstants.replayIn3DKey) private var prefers3D = false
     @State private var panelHeight: CGFloat = 180
     @State private var viewerItem: ViewerItem?
+    @State private var showExport = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -81,6 +82,9 @@ struct ReplayScreen: View {
         .fullScreenCover(item: $viewerItem) { item in
             JourneyMediaViewer(journeyID: detail.id, store: store, startID: item.id)
         }
+        .fullScreenCover(isPresented: $showExport) {
+            ReplayExportScreen(detail: detail, photos: photos.filter { $0.previewFilename != nil })
+        }
         .onChange(of: photos) { _, photos in
             player?.setPhotos(photos)
         }
@@ -115,7 +119,20 @@ struct ReplayScreen: View {
 
             Spacer(minLength: 0)
 
-            if player != nil {
+            if let player {
+                Button {
+                    player.pause()
+                    showExport = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Share as video")
+
                 Button(action: toggle3D) {
                     Text("3D")
                         .font(.montserrat(size: 13, weight: .bold))

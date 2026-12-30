@@ -24,13 +24,6 @@ struct ReplayMapView: UIViewRepresentable {
         mapView.delegate = context.coordinator
         mapView.isRotateEnabled = false
         mapView.isPitchEnabled = false
-        mapView.showsCompass = false
-        mapView.overrideUserInterfaceStyle = .dark
-        mapView.insetsLayoutMarginsFromSafeArea = false
-        mapView.layoutMargins = .zero
-        let config = MKStandardMapConfiguration(emphasisStyle: .muted)
-        config.pointOfInterestFilter = .excludingAll
-        mapView.preferredConfiguration = config
 
         let coordinator = context.coordinator
         mapView.onResize = { [weak coordinator] mapView in coordinator?.update(mapView) }
@@ -305,17 +298,11 @@ struct ReplayMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
-            let renderer = MKPolylineRenderer(polyline: line)
-            renderer.lineCap = .round
-            renderer.lineJoin = .round
-            if line === travelledLine {
-                renderer.strokeColor = AppConstants.journeyGreenUIColor
-                renderer.lineWidth = 5
+            let isTravelled = line === travelledLine
+            let renderer = MKPolylineRenderer(replayLine: line, isTravelled: isTravelled)
+            if isTravelled {
                 renderer.strokeEnd = CGFloat(parent.sample.lineFraction)
                 travelledRenderer = renderer
-            } else {
-                renderer.strokeColor = AppConstants.journeyGreenUIColor.withAlphaComponent(0.3)
-                renderer.lineWidth = 4
             }
             return renderer
         }
@@ -330,25 +317,7 @@ struct ReplayMapView: UIViewRepresentable {
                 return view
             }
 
-            let id: String
-            let image: UIImage
-            if let endpoint = annotation as? RouteEndpointAnnotation {
-                id = endpoint.isStart ? "RouteStart" : "RouteEnd"
-                image = endpoint.isStart ? RouteMarkerImages.start : RouteMarkerImages.end
-            } else if annotation is ReplayMarkerAnnotation {
-                id = "ReplayMarker"
-                image = ReplayMarkerAnnotation.image
-            } else {
-                return nil
-            }
-            let view = mapView.dequeueReusableAnnotationView(withIdentifier: id)
-                ?? MKAnnotationView(annotation: annotation, reuseIdentifier: id)
-            view.annotation = annotation
-            view.image = image
-            view.isEnabled = false
-            view.displayPriority = .required
-            view.zPriority = annotation is ReplayMarkerAnnotation ? .defaultSelected : .defaultUnselected
-            return view
+            return mapView.replayMarkerView(for: annotation)
         }
 
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
@@ -359,9 +328,58 @@ struct ReplayMapView: UIViewRepresentable {
     }
 }
 
-private final class ReplayMKMapView: MKMapView {
+extension MKPolylineRenderer {
+    convenience init(replayLine line: MKPolyline, isTravelled: Bool) {
+        self.init(polyline: line)
+        lineCap = .round
+        lineJoin = .round
+        strokeColor = AppConstants.journeyGreenUIColor.withAlphaComponent(isTravelled ? 1 : 0.3)
+        lineWidth = isTravelled ? 5 : 4
+    }
+}
+
+extension MKMapView {
+    func replayMarkerView(for annotation: MKAnnotation) -> MKAnnotationView? {
+        let id: String
+        let image: UIImage
+        if let endpoint = annotation as? RouteEndpointAnnotation {
+            id = endpoint.isStart ? "RouteStart" : "RouteEnd"
+            image = endpoint.isStart ? RouteMarkerImages.start : RouteMarkerImages.end
+        } else if annotation is ReplayMarkerAnnotation {
+            id = "ReplayMarker"
+            image = ReplayMarkerAnnotation.image
+        } else {
+            return nil
+        }
+        let view = dequeueReusableAnnotationView(withIdentifier: id)
+            ?? MKAnnotationView(annotation: annotation, reuseIdentifier: id)
+        view.annotation = annotation
+        view.image = image
+        view.isEnabled = false
+        view.displayPriority = .required
+        view.zPriority = annotation is ReplayMarkerAnnotation ? .defaultSelected : .defaultUnselected
+        return view
+    }
+}
+
+final class ReplayMKMapView: MKMapView {
     var onResize: ((MKMapView) -> Void)?
     private var laidOutSize: CGSize = .zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        showsCompass = false
+        overrideUserInterfaceStyle = .dark
+        insetsLayoutMarginsFromSafeArea = false
+        layoutMargins = .zero
+        let config = MKStandardMapConfiguration(emphasisStyle: .muted)
+        config.pointOfInterestFilter = .excludingAll
+        preferredConfiguration = config
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     // MapKit fits rects inside the safe area; the replay's insets already allow for it.
     override var safeAreaInsets: UIEdgeInsets { .zero }
@@ -374,7 +392,7 @@ private final class ReplayMKMapView: MKMapView {
     }
 }
 
-private final class ReplayMarkerAnnotation: MKPointAnnotation {
+final class ReplayMarkerAnnotation: MKPointAnnotation {
     static let image: UIImage = {
         let side: CGFloat = 32
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in

@@ -30,6 +30,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "1B23C5142F7B62B30076BC81"
                BuildableName = "Journey.app"
+               BlueprintName = "Journey"
                ReferencedContainer = "container:Journey.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>

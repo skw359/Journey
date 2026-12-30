@@ -5,7 +5,7 @@ import MapKit
 
 // Degrees clockwise from north; keep in step with buildHeadings in client/src/utils/replay.js.
 struct ReplayHeadings {
-    private static let step: TimeInterval = 0.1
+    static let step: TimeInterval = 0.1
     private static let reachSteps = 12
     private static let blurSteps = 12
     private static let mostTurnPerStep = 9.0
@@ -18,7 +18,13 @@ struct ReplayHeadings {
         let places = (0...steps).map {
             timeline.sample(at: min(timeline.duration, Double($0) * Self.step)).point
         }
-        let perStep = timeline.lineLength / Double(steps)
+        self.init(places: places, lineLength: timeline.lineLength, mostTurnPerStep: Self.mostTurnPerStep)
+    }
+
+    // `places` are one step apart.
+    init(places: [MKMapPoint], lineLength: Double, mostTurnPerStep: Double) {
+        let steps = places.count - 1
+        let perStep = lineLength / Double(steps)
         let leastMove = max(Self.mapPointsPerMercatorMeter, perStep * Double(Self.reachSteps) * 0.25)
 
         // Tracks that keep circling are read over longer stretches.
@@ -26,7 +32,7 @@ struct ReplayHeadings {
         var reach = Self.reachSteps
         while reach < steps {
             headings = Self.smoothed(places, reach: reach, leastMove: leastMove)
-            if zip(headings.dropFirst(), headings).allSatisfy({ abs($0 - $1) <= Self.mostTurnPerStep }) { break }
+            if zip(headings.dropFirst(), headings).allSatisfy({ abs($0 - $1) <= mostTurnPerStep }) { break }
             reach *= 2
         }
         self.headings = headings
@@ -108,23 +114,45 @@ struct ReplayFlightCamera {
         )
     }
 
-    // `drop` is how far below the middle of the view the marker sits, as a share of the view's height.
     init(following sample: ReplaySample, in timeline: ReplayTimeline, drop: Double) {
-        let pointsPerMeter = MKMapPointsPerMeterAtLatitude(sample.point.coordinate.latitude)
-        let pace = timeline.lineLength / pointsPerMeter / timeline.duration
-        let meters = max(Self.closestMeters, pace * Self.travelSecondsAway)
-        let heading = timeline.headings.heading(at: sample.elapsed)
+        self.init(
+            behind: sample.point,
+            heading: timeline.headings.heading(at: sample.elapsed),
+            meters: Self.followMeters(in: timeline, at: sample.point),
+            drop: drop
+        )
+    }
 
+    // `drop` is how far below the middle of the view the marker sits, as a share of the view's height.
+    init(behind point: MKMapPoint, heading: Double, meters: Double, drop: Double) {
         let pitch = Self.followPitch * .pi / 180
         let below = atan(drop * 2 * tan(Self.viewAngle / 2))
-        let ahead = meters * (sin(pitch) - cos(pitch) * tan(pitch - below)) * pointsPerMeter
+        let ahead = meters * (sin(pitch) - cos(pitch) * tan(pitch - below))
+            * MKMapPointsPerMeterAtLatitude(point.coordinate.latitude)
         let direction = heading * .pi / 180
         self.init(
-            center: MKMapPoint(x: sample.point.x + ahead * sin(direction), y: sample.point.y - ahead * cos(direction)),
+            center: MKMapPoint(x: point.x + ahead * sin(direction), y: point.y - ahead * cos(direction)),
             meters: meters,
             pitch: Self.followPitch,
             heading: heading
         )
+    }
+
+    // `share` is how much of the view's width and height the area may fill.
+    init(fitting meters: CGSize, around center: MKMapPoint, into share: CGSize, aspect: Double) {
+        let viewHeight = max(meters.height / share.height, meters.width / share.width / aspect)
+        self.init(
+            center: center,
+            meters: max(Self.closestMeters, viewHeight / 2 / tan(Self.viewAngle / 2)),
+            pitch: Self.overviewPitch,
+            heading: 0
+        )
+    }
+
+    static func followMeters(in timeline: ReplayTimeline, at point: MKMapPoint, secondsAway: TimeInterval = travelSecondsAway) -> Double {
+        let pointsPerMeter = MKMapPointsPerMeterAtLatitude(point.coordinate.latitude)
+        let pace = timeline.lineLength / pointsPerMeter / timeline.duration
+        return max(closestMeters, pace * secondsAway)
     }
 
     var mapCamera: MKMapCamera {
@@ -134,6 +162,21 @@ struct ReplayFlightCamera {
             fromDistance: meters,
             pitch: CGFloat(pitch),
             heading: turned < 0 ? turned + 360 : turned
+        )
+    }
+
+    func blended(with other: ReplayFlightCamera, share: Double) -> ReplayFlightCamera {
+        let blend = meters * pow(other.meters / meters, share)
+        // Moving in step with the zoom keeps the route in view on the way out.
+        let move = abs(other.meters - meters) > 1 ? (blend - meters) / (other.meters - meters) : share
+        return ReplayFlightCamera(
+            center: MKMapPoint(
+                x: center.x + (other.center.x - center.x) * move,
+                y: center.y + (other.center.y - center.y) * move
+            ),
+            meters: blend,
+            pitch: pitch + (other.pitch - pitch) * share,
+            heading: heading + ReplayHeadings.shortestTurn(from: heading, to: other.heading) * share
         )
     }
 
