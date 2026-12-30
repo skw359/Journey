@@ -33,7 +33,7 @@ struct CarPlayStatsView: View {
                 CarPlaySignalBars(strength: stats.signal, scale: scale)
                     .modifier(CarPlayFade(isHidden: hidesSignal))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(stats.caption)
+                Text(stats.caption.isEmpty ? " " : stats.caption)
                     .font(.system(size: 16 * scale))
                     .foregroundStyle(CarPlayTheme.place)
                     .lineLimit(1)

@@ -36,7 +36,7 @@ final class CarPlayTests: XCTestCase {
 
     func testTheCaptionPrefersTheGPSWarning() {
         XCTAssertEqual(live().caption, "I-81")
-        XCTAssertEqual(live(place: "").caption, "Recording")
+        XCTAssertEqual(live(place: "").caption, "")
         XCTAssertEqual(live(isWaitingForGPS: true).caption, "Waiting for GPS")
         XCTAssertEqual(live(isWaitingForGPS: true).signal, 0)
     }

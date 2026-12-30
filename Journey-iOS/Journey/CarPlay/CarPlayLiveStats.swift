@@ -31,7 +31,7 @@ struct CarPlayLiveStats: Equatable {
         } else {
             elevation = "— \(elevationUnit)"
         }
-        caption = isWaitingForGPS ? "Waiting for GPS" : (place.isEmpty ? "Recording" : place)
+        caption = isWaitingForGPS ? "Waiting for GPS" : place
         signal = isWaitingForGPS ? 0 : Self.signal(accuracy: location?.horizontalAccuracy)
     }
 
