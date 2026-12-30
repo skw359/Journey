@@ -22,11 +22,13 @@ final class JourneyFinisher {
     func stop() -> FinishedJourney? {
         guard locationService.isRecording else { return nil }
 
+        let tripID = locationService.activeTripID
         let finished = FinishedJourney(
             startedAt: Date().addingTimeInterval(-locationService.duration),
             place: GeocodingService.shared.placeLabel,
             coordinates: locationService.routeCoordinates,
-            metrics: RecordingCaption.Metrics(live: locationService)
+            metrics: RecordingCaption.Metrics(live: locationService),
+            attachedMedia: tripID.flatMap(uploadManager.attachments.label)
         )
 
         guard let zipURL = locationService.stopRecording() else { return nil }
@@ -34,6 +36,9 @@ final class JourneyFinisher {
         finishedJourney = finished
         uploadManager.enqueue(fileURL: zipURL, source: "iphone")
         Task {
+            // Siri and the Live Activity can stop a trip while the app is in the background.
+            UploadBackgroundTime.shared.begin()
+            defer { UploadBackgroundTime.shared.end() }
             if let item = uploadManager.queue.first {
                 let saved = await uploadManager.upload(item: item)
                 showUploadResult(of: item, saved: saved, for: finished.id)
@@ -49,6 +54,7 @@ final class JourneyFinisher {
     private func showUploadResult(of item: UploadQueueItem, saved: Bool, for journeyID: UUID) {
         guard finishedJourney?.id == journeyID else { return }
         let didFail = uploadManager.queue.contains { $0.id == item.id }
+        finishedJourney?.journeyID = uploadManager.attachments.journeyID(for: item.tripId)
         finishedJourney?.uploadState = saved ? .saved : (didFail ? .failed : .notSaved)
     }
 }

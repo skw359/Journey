@@ -6,12 +6,14 @@ import Network
 @Observable
 final class UploadManager {
     var queue: [UploadQueueItem] = []
+    let attachments: JourneyAttachments
     private let queueFileName = "upload_queue.json"
     private var isRetrying = false
     private var pathMonitor: NWPathMonitor?
     private var wasOnline = true
 
-    init() {
+    init(attachments: JourneyAttachments = JourneyAttachments()) {
+        self.attachments = attachments
         loadQueue()
     }
 
@@ -47,10 +49,16 @@ final class UploadManager {
                 source: item.source,
                 recordingId: item.id.uuidString
             )
+            if response.saved != true {
+                attachments.tripNotSaved(item.tripId)
+            } else if let journeyID = response.id {
+                attachments.tripSaved(item.tripId, as: journeyID)
+            }
             try? FileManager.default.removeItem(at: item.fileURL)
 
             queue.removeAll { $0.id == item.id }
             saveQueue()
+            Task { await attachments.handOff() }
 
             // So the widgets include the new journey, even if it uploaded in the background.
             if response.saved == true { _ = try? await JourneyCatalog.shared.journeys(maxAge: 0) }
@@ -92,6 +100,7 @@ final class UploadManager {
         for item in waiting {
             _ = await upload(item: item)
         }
+        await attachments.handOff()
     }
 
     /// Queues recordings that were interrupted or never queued (see RecordingFiles.leftovers).
@@ -149,6 +158,7 @@ final class UploadManager {
         try? FileManager.default.removeItem(at: item.fileURL)
         queue.removeAll { $0.id == item.id }
         saveQueue()
+        attachments.tripNotSaved(item.tripId)
     }
 
     func clearCompleted() {

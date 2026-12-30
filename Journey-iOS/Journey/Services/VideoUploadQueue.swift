@@ -1,9 +1,9 @@
-// Persistent queue of video uploads.
+// Persistent queue of video uploads, and of photos and videos attached while recording.
 
 import UIKit
 import BackgroundTasks
 
-nonisolated struct PickedVideo: Sendable {
+nonisolated struct PickedMedia: Sendable {
     let url: URL
     let filename: String
     let mimeType: String
@@ -51,6 +51,9 @@ final class VideoUploadQueue {
     private var hasRemovedOrphans = false
     private var resumeWaiters: [CheckedContinuation<Void, Never>] = []
 
+    /// Uploads the jobs nobody has claimed yet.
+    var onWaiting: (() -> Void)?
+
     init(
         directory: URL = VideoUploadStorage.directory,
         temporaryDirectory: URL = FileManager.default.temporaryDirectory,
@@ -71,7 +74,20 @@ final class VideoUploadQueue {
         background?.onOutOfTime = { [weak self] in self?.suspendForBackground() }
     }
 
-    func enqueue(_ video: PickedVideo, journeyID: String) async throws -> ChunkedUploadJob? {
+    func enqueue(_ video: PickedMedia, journeyID: String) async throws -> ChunkedUploadJob? {
+        try await add(video, journeyID: journeyID, forLater: false)
+    }
+
+    /// Leaves the job unclaimed, for `claimInterrupted`.
+    func enqueueForLater(_ media: PickedMedia, journeyID: String) async throws {
+        _ = try await add(media, journeyID: journeyID, forLater: true)
+    }
+
+    func startWaiting() {
+        if jobs.contains(where: { !claimed.contains($0.id) }) { onWaiting?() }
+    }
+
+    private func add(_ video: PickedMedia, journeyID: String, forLater: Bool) async throws -> ChunkedUploadJob? {
         guard let account = currentAccount() else {
             video.discard()
             throw ChunkedUploadError.server(status: 401, message: "Not paired with server")
@@ -98,10 +114,11 @@ final class VideoUploadQueue {
             size: fingerprint.size,
             key: fingerprint.key,
             account: account,
-            serverUploadID: nil
+            serverUploadID: nil,
+            keepsTrying: forLater ? true : nil
         )
         jobs.append(job)
-        claimed.insert(job.id)
+        if !forLater { claimed.insert(job.id) }
         saveJournal()
         return job
     }
@@ -117,7 +134,11 @@ final class VideoUploadQueue {
     }
 
     func fileURL(for job: ChunkedUploadJob) -> URL {
-        directory.appending(path: job.localName, directoryHint: .notDirectory)
+        stagingURL(named: job.localName)
+    }
+
+    func stagingURL(named name: String) -> URL {
+        directory.appending(path: name, directoryHint: .notDirectory)
     }
 
     func upload(
@@ -154,6 +175,10 @@ final class VideoUploadQueue {
                     if cancelled.contains(job.id) { break }
                 } catch {
                     attempts[job.id] = nil
+                    if job.keepsTrying == true, ChunkedUploadError.isTemporary(error) {
+                        try? await pause(.seconds(60))
+                        continue
+                    }
                     discard(job.id)
                     throw Self.describe(error)
                 }
@@ -228,6 +253,10 @@ final class VideoUploadQueue {
         cancelled.insert(id)
         attempts[id]?.cancel()
         wakeWaiters()
+    }
+
+    private func pause(_ duration: Duration) async throws {
+        if let sleep { try await sleep(duration) } else { try await Task.sleep(for: duration) }
     }
 
     private func waitWhileSuspended(_ id: UUID) async {

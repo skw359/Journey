@@ -13,6 +13,16 @@ enum RecordingFiles {
         return name.hasPrefix("route_") && (name.hasSuffix(".csv") || name.hasSuffix(".zip"))
     }
 
+    /// Matches `UploadQueueItem.tripId`.
+    static func tripID(of url: URL) -> String {
+        url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "route_", with: "")
+    }
+
+    static func tripIDsOnDisk() -> Set<String> {
+        let entries = try? FileManager.default.contentsOfDirectory(at: URL.documentsDirectory, includingPropertiesForKeys: nil)
+        return Set((entries ?? []).filter(isRecording).map(tripID))
+    }
+
     /// Writes `csv` into a zip at `zip`. Returns false, leaving `csv` alone, when it can't.
     static func zip(_ csv: URL, to zip: URL) -> Bool {
         let files = FileManager.default

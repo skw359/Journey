@@ -16,7 +16,7 @@ enum MediaUploadEncoder {
     struct Prepared {
         enum Contents {
             case photo(MediaUploadFile)
-            case video(PickedVideo)
+            case video(PickedMedia)
         }
 
         let contents: Contents
@@ -43,6 +43,19 @@ enum MediaUploadEncoder {
 
     static func prepare(_ item: PhotosPickerItem) async throws -> Prepared {
         try await isVideo(item) ? prepareVideo(item) : preparePhoto(item)
+    }
+
+    static func stage(_ item: PhotosPickerItem) async throws -> PickedMedia {
+        switch try await prepare(item).contents {
+        case .video(let video):
+            return video
+        case .photo(let file):
+            let url = VideoUploadStorage.directory
+                .appending(path: "picked-\(UUID().uuidString)")
+                .appendingPathExtension((file.filename as NSString).pathExtension)
+            try await Task.detached(priority: .userInitiated) { try file.data.write(to: url, options: .atomic) }.value
+            return PickedMedia(url: url, filename: file.filename, mimeType: file.mimeType)
+        }
     }
 
     private static func preparePhoto(_ item: PhotosPickerItem) async throws -> Prepared {
@@ -72,7 +85,7 @@ enum MediaUploadEncoder {
             try? FileManager.default.removeItem(at: movie.url)
             throw EncodingError.unsupportedVideo(ext)
         }
-        let video = PickedVideo(
+        let video = PickedMedia(
             url: movie.url,
             filename: "VID_\(UUID().uuidString.prefix(8)).\(ext)",
             mimeType: UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
@@ -119,6 +132,13 @@ enum MediaUploadEncoder {
         ] as CFDictionary
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
         return UIImage(cgImage: cgImage)
+    }
+
+    static func preview(of job: ChunkedUploadJob, at url: URL) async -> UIImage? {
+        if job.isVideo { return await videoPreview(url) }
+        return await Task.detached(priority: .userInitiated) {
+            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(preview(from:))
+        }.value
     }
 
     static func videoPreview(_ url: URL) async -> UIImage? {

@@ -41,6 +41,7 @@ final class AppServices {
         VideoUploadQueue.shared.removeOrphans()
         // Nothing is recording at launch, so leftover CSVs are interrupted trips; header-only ones are discarded.
         uploadManager.recoverLeftoverRecordings(active: locationService.activeRecordingFile)
+        uploadManager.attachments.removeOrphans(keeping: RecordingFiles.tripIDsOnDisk())
         uploadManager.startRetryingWhenOnline()
         Task {
             await pairingManager.checkServerReachability()

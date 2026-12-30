@@ -19,6 +19,7 @@ struct RecordingCaption: View {
     let hasLocation: Bool
     let isWaitingForGPS: Bool
     let uploadState: FinishedJourney.UploadState?
+    var mediaNote: String?
     let trailingInset: CGFloat
     let hidesBottomRows: Bool
 
@@ -114,8 +115,9 @@ struct RecordingCaption: View {
             .padding(.trailing, trailingInset)
             .opacity(hidesBottomRows ? 0 : 1)
 
-            if let uploadNote {
-                Text(uploadNote)
+            let notes = [uploadNote, mediaNote].compactMap { $0 }
+            if !notes.isEmpty {
+                Text(notes.joined(separator: " "))
                     .font(.montserrat(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)

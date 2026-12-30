@@ -21,6 +21,7 @@ struct JourneyApp: App {
                 .environment(services.pairingManager)
                 .environment(services.locationService)
                 .environment(services.uploadManager)
+                .environment(services.uploadManager.attachments)
                 .environment(services.journeyFinisher)
                 .environment(services.navigator)
                 .onOpenURL { url in

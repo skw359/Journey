@@ -51,7 +51,8 @@ struct ContentView: View {
             searchText = ""
         }
         .task(id: pairingManager.serverURL) {
-            library.detailStore.resumeInterruptedUploads()
+            VideoUploadQueue.shared.onWaiting = { [library] in resumeUploads(in: library) }
+            resumeUploads(in: library)
         }
         .onChange(of: navigator.pending, initial: true) {
             openRequestedJourney()
@@ -88,6 +89,7 @@ struct ContentView: View {
                 HomeScreen(
                     isLocked: $isLocked,
                     isActive: selectedTab == .record,
+                    detailStore: library.detailStore,
                     onViewJourney: { startedAt in
                         journeyToReveal = startedAt
                         selectedTab = .journeys
@@ -122,6 +124,16 @@ struct ContentView: View {
             RecordingAccessory {
                 selectedTab = .record
             }
+        }
+    }
+
+    private func resumeUploads(in library: JourneyLibrary) {
+        let uploads = library.detailStore.resumeInterruptedUploads()
+        guard !uploads.isEmpty else { return }
+        Task {
+            for upload in uploads { await upload.value }
+            // The list shows each journey's photo count and cover.
+            await library.load()
         }
     }
 

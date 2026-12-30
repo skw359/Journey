@@ -252,6 +252,8 @@ final class LocationService: NSObject {
     /// The CSV being written, while a trip records.
     var activeRecordingFile: URL? { isRecording ? csvURL : nil }
 
+    var activeTripID: String? { activeRecordingFile.map(RecordingFiles.tripID) }
+
     var locationAuthorization: CLAuthorizationStatus { locationManager.authorizationStatus }
 
     func stopRecording() -> URL? {

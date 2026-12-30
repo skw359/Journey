@@ -13,6 +13,11 @@ nonisolated struct ChunkedUploadJob: Codable, Sendable, Identifiable, Equatable 
     let key: String
     let account: String
     var serverUploadID: String?
+    /// Set for media attached while recording: nobody is watching to pick it again, so it waits out
+    /// an unreachable server. Absent in journals saved by older versions.
+    var keepsTrying: Bool?
+
+    var isVideo: Bool { !mimeType.hasPrefix("image/") }
 }
 
 nonisolated enum ChunkedUploadError: LocalizedError, Equatable {
@@ -24,13 +29,21 @@ nonisolated enum ChunkedUploadError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .interrupted:
-            "The upload was interrupted. Choose the video again to continue from where it stopped."
+            "The upload was interrupted. Choose the photo or video again to continue from where it stopped."
         case .insufficientStorage:
-            "There isn't enough free space on this device to upload the video."
+            "There isn't enough free space on this device for this photo or video."
         case .sourceChanged:
-            "The video couldn't be read. Please choose it again."
+            "The photo or video couldn't be read. Please choose it again."
         case .server(let status, let message):
-            message ?? "The server couldn't take the video (error \(status))."
+            message ?? "The server couldn't take the photo or video (error \(status))."
+        }
+    }
+
+    static func isTemporary(_ error: Error) -> Bool {
+        switch error {
+        case ChunkedUploadError.interrupted: true
+        case ChunkedUploadError.server(let status, _): [408, 429, 502, 503, 504].contains(status)
+        default: false
         }
     }
 

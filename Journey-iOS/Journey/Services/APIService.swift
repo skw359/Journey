@@ -410,6 +410,7 @@ final class APIService: Sendable {
     struct UploadResponse: Codable {
         let accepted: Bool?
         let saved: Bool?
+        let id: String?
         let reason: String?
     }
 

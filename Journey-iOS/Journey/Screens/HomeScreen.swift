@@ -2,6 +2,7 @@
 
 import SwiftUI
 import MapKit
+import PhotosUI
 
 enum RecordingPhase: Equatable {
     case idle
@@ -22,22 +23,29 @@ struct FinishedJourney: Identifiable {
     let place: String
     let coordinates: [CLLocationCoordinate2D]
     let metrics: RecordingCaption.Metrics
+    var attachedMedia: String?
+    var journeyID: String?
     var uploadState: UploadState = .saving
 }
 
 struct HomeScreen: View {
     @Environment(LocationService.self) private var locationService
     @Environment(JourneyFinisher.self) private var journeyFinisher
+    @Environment(JourneyAttachments.self) private var attachments
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Binding var isLocked: Bool
     let isActive: Bool
+    let detailStore: JourneyDetailStore
     let onViewJourney: (Date) -> Void
     let onViewUploads: () -> Void
 
     @State private var liveMapCameraMode: LiveMapCameraMode = .followUser
     @State private var showFullscreenMap = false
+    @State private var showMediaPicker = false
+    @State private var pickedMedia: [PhotosPickerItem] = []
+    @State private var mediaPickerTripID: String?
     @State private var stopConfirmationStartedAt: Date?
     @State private var geocodingService = GeocodingService.shared
     @State private var panelHeight: CGFloat = 0
@@ -56,7 +64,8 @@ struct HomeScreen: View {
     }
 
     private var mapControlsHeight: CGFloat {
-        topInset + mapControlSize * 3 + mapControlSpacing
+        let recordingHeight = phase == .recording ? mapControlSize + mapControlSpacing : 0
+        return topInset + mapControlSize * 3 + mapControlSpacing + recordingHeight
     }
 
     private var phase: RecordingPhase {
@@ -72,6 +81,20 @@ struct HomeScreen: View {
 
     private var displayedRoute: [CLLocationCoordinate2D] {
         finishedJourney?.coordinates ?? locationService.routeCoordinates
+    }
+
+    private var mediaNote: String? {
+        guard let finishedJourney else { return nil }
+        switch finishedJourney.uploadState {
+        case .saving, .failed:
+            return finishedJourney.attachedMedia.map { "\($0) will upload after the journey." }
+        case .notSaved:
+            return finishedJourney.attachedMedia.map { "Your photo library still has the \($0) you added." }
+        case .saved:
+            guard let id = finishedJourney.journeyID else { return nil }
+            if let label = detailStore.uploadingLabel(id) { return "Uploading \(label)..." }
+            return detailStore.uploadError(id) == nil ? nil : "Some photos or videos couldn't be uploaded. View the journey for details."
+        }
     }
 
     private var phaseAnimation: Animation {
@@ -142,6 +165,30 @@ struct HomeScreen: View {
                 pointCount: finishedJourney?.metrics.pointCount ?? locationService.pointCount,
                 distanceMiles: finishedJourney?.metrics.distanceMiles ?? locationService.distanceMiles
             )
+        }
+        .photosPicker(
+            isPresented: $showMediaPicker,
+            selection: $pickedMedia,
+            selectionBehavior: .ordered,
+            matching: .any(of: [.images, .videos]),
+            preferredItemEncoding: .current
+        )
+        .onChange(of: pickedMedia) { _, items in
+            guard !items.isEmpty else { return }
+            if let mediaPickerTripID { attachments.add(items, to: mediaPickerTripID) }
+            pickedMedia = []
+        }
+        .alert(
+            "Couldn't Add",
+            isPresented: Binding(
+                get: { attachments.importProblem != nil },
+                set: { if !$0 { attachments.clearImportProblem() } }
+            ),
+            presenting: attachments.importProblem
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { problem in
+            Text(problem)
         }
         .sensoryFeedback(.success, trigger: finishedJourney?.uploadState) { _, state in
             state == .saved
@@ -224,9 +271,56 @@ struct HomeScreen: View {
                     .accessibilityValue(liveMapCameraMode == .followUser ? "On" : "Off")
                 }
                 .glassEffect(.regular.interactive(), in: .capsule)
+
+                if let tripID = locationService.activeTripID {
+                    addMediaButton(tripID: tripID)
+                }
+            }
+        }
+        // Outside the container, which draws its glass over anything overlaid on a button in it.
+        .overlay(alignment: .bottomTrailing) {
+            if let tripID = locationService.activeTripID {
+                mediaCountBadge(attachments.count(for: tripID))
             }
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func mediaCountBadge(_ count: Int) -> some View {
+        if count > 0 {
+            Text("\(count)")
+                .font(.montserrat(size: 11, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(.black)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 18, minHeight: 18)
+                .background(AppConstants.journeyGreen, in: .capsule)
+                .offset(x: 4, y: 14 - mapControlSize)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func addMediaButton(tripID: String) -> some View {
+        let count = attachments.count(for: tripID)
+        return Button {
+            mediaPickerTripID = tripID
+            showMediaPicker = true
+        } label: {
+            mapControlIcon("photo.badge.plus")
+        }
+        .glassEffect(.regular.interactive(), in: .circle)
+        .contextMenu {
+            if count > 0 {
+                Button("Remove All Added", systemImage: "trash", role: .destructive) {
+                    attachments.removeAll(from: tripID)
+                }
+            }
+        }
+        .sensoryFeedback(.success, trigger: count) { old, new in new > old }
+        .accessibilityLabel("Add Photos and Videos")
+        .accessibilityValue(attachments.label(for: tripID).map { "\($0) added" } ?? "")
     }
 
     private func mapControlIcon(_ systemName: String, tint: Color = .white) -> some View {
@@ -246,6 +340,7 @@ struct HomeScreen: View {
                 hasLocation: locationService.latestLocation != nil,
                 isWaitingForGPS: locationService.isRecording && locationService.routeCoordinates.isEmpty,
                 uploadState: finishedJourney?.uploadState,
+                mediaNote: mediaNote,
                 trailingInset: phase == .recording ? controlHeight + 12 : 0,
                 hidesBottomRows: isConfirmingStop
             )

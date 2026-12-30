@@ -421,8 +421,14 @@ final class JourneyDetailStore {
         let task = Task {
             if entry.loadFailed { entry.loadFailed = false }
             do {
-                let revision = entry.mediaRevision
+                var revision = entry.mediaRevision
                 var detail = try await APIService.shared.fetchJourneyDetail(id: id)
+                // Media attached while recording can finish uploading during the first load, when
+                // there is no detail to add it to.
+                while entry.detail == nil, entry.mediaRevision != revision {
+                    revision = entry.mediaRevision
+                    detail.photos = try await APIService.shared.fetchJourneyMedia(id: id)
+                }
                 if entry.mediaRevision == revision {
                     settleMedia(from: entry.detail?.photos ?? [], to: detail.photos ?? [], in: entry)
                 } else {
@@ -457,19 +463,20 @@ final class JourneyDetailStore {
         runUploads(sources, pending, to: id)
     }
 
-    func resumeInterruptedUploads() {
+    func resumeInterruptedUploads() -> [Task<Void, Never>] {
         let jobs = VideoUploadQueue.shared.claimInterrupted()
-        for (id, journeyJobs) in Dictionary(grouping: jobs, by: \.journeyID) {
-            runUploads(journeyJobs.map(UploadSource.resumed), journeyJobs.map { _ in PendingUpload(isVideo: true) }, to: id)
+        return Dictionary(grouping: jobs, by: \.journeyID).map { id, journeyJobs in
+            runUploads(journeyJobs.map(UploadSource.resumed), journeyJobs.map { PendingUpload(isVideo: $0.isVideo) }, to: id)
         }
     }
 
-    private func runUploads(_ sources: [UploadSource], _ pending: [PendingUpload], to id: String) {
+    @discardableResult
+    private func runUploads(_ sources: [UploadSource], _ pending: [PendingUpload], to id: String) -> Task<Void, Never> {
         let entry = entry(id)
         entry.pendingUploads.append(contentsOf: pending)
         entry.uploadError = nil
 
-        Task {
+        return Task {
             UploadBackgroundTime.shared.begin()
             defer { UploadBackgroundTime.shared.end() }
 
@@ -510,7 +517,7 @@ final class JourneyDetailStore {
 
         switch source {
         case .resumed(let job):
-            placeholder.preview = await MediaUploadEncoder.videoPreview(queue.fileURL(for: job))
+            placeholder.preview = await MediaUploadEncoder.preview(of: job, at: queue.fileURL(for: job))
             let result = try await queue.upload(job, onProgress: onProgress)
             return add(result, preview: placeholder.preview, photoData: nil, to: entry, id: id)
 

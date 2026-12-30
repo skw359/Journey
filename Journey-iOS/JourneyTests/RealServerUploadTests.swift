@@ -43,7 +43,7 @@ final class RealServerUploadTests: XCTestCase {
             let sampler = FootprintSampler()
             sampler.start()
             let started = Date()
-            let video = PickedVideo(url: copy, filename: "VID_test.\(source.pathExtension)", mimeType: "video/quicktime")
+            let video = PickedMedia(url: copy, filename: "VID_test.\(source.pathExtension)", mimeType: "video/quicktime")
             let enqueued = try await queue.enqueue(video, journeyID: route)
             let job = try XCTUnwrap(enqueued)
             let progress = Recorder<Double>()

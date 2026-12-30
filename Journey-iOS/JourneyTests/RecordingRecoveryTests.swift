@@ -148,6 +148,32 @@ final class RecordingRecoveryTests: XCTestCase {
         XCTAssertTrue(queued.isEmpty, "the Retry button still sends it")
     }
 
+    func testAttachedMediaIsTiedToTheJourneyTheServerMade() async throws {
+        let files = try TestFiles()
+        let uploads = files.directory.appending(path: "uploads")
+        VideoUploadStorage.prepare(uploads)
+        let mediaQueue = VideoUploadQueue(directory: uploads, currentAccount: { "account" }, background: nil)
+        uploadManager = UploadManager(attachments: JourneyAttachments(directory: files.directory.appending(path: "attached"), queue: mediaQueue))
+        let photo = try files.random(100, name: "photo.jpg")
+
+        let tripID = RecordingFiles.tripID(of: file("media.csv"))
+        await uploadManager.attachments.add([.init(isVideo: false) {
+            PickedMedia(url: photo, filename: "IMG.jpg", mimeType: "image/jpeg")
+        }], to: tripID)
+        let item = try enqueueTrip("media.zip")
+        UploadStub.status = 503
+        _ = await uploadManager.upload(item: item)
+        await uploadManager.attachments.handOff()
+        XCTAssertEqual(mediaQueue.claimInterrupted(), [], "the journey isn't on the server yet")
+
+        UploadStub.status = 201
+        await uploadManager.retryPending()
+        // The upload hands the media over without holding up the next trip.
+        for _ in 0..<100 where uploadManager.attachments.count(for: tripID) > 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(mediaQueue.claimInterrupted().map(\.journeyID), ["journey-stub"])
+        XCTAssertEqual(uploadManager.attachments.count(for: tripID), 0)
+    }
+
     func testNothingIsSentWithoutAPairing() async throws {
         _ = try enqueueTrip("unpaired.zip")
         ServerPairing.clear()
@@ -197,7 +223,7 @@ private final class UploadStub: URLProtocol {
         if request.url?.path == "/upload" { Self.uploads.append(Self.body(of: request)) }
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"{"accepted":true,"saved":true}"#.utf8))
+        client?.urlProtocol(self, didLoad: Data(#"{"accepted":true,"saved":true,"id":"journey-stub"}"#.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

@@ -31,12 +31,12 @@ final class VideoUploadQueueTests: XCTestCase {
         )
     }
 
-    private func picked(_ size: Int, name: String = "picked-\(UUID().uuidString).mov") throws -> PickedVideo {
+    private func picked(_ size: Int, name: String = "picked-\(UUID().uuidString).mov") throws -> PickedMedia {
         let url = directory.appending(path: name)
         var bytes = Data(count: size)
         bytes.withUnsafeMutableBytes { arc4random_buf($0.baseAddress, size) }
         try bytes.write(to: url)
-        return PickedVideo(url: url, filename: "VID.mov", mimeType: "video/quicktime")
+        return PickedMedia(url: url, filename: "VID.mov", mimeType: "video/quicktime")
     }
 
     private func names(in url: URL) -> Set<String> {
@@ -117,7 +117,7 @@ final class VideoUploadQueueTests: XCTestCase {
 
         let first = try await queue.enqueue(video, journeyID: "j")
         XCTAssertNotNil(first)
-        let again = try await queue.enqueue(PickedVideo(url: copy, filename: "VID2.mov", mimeType: "video/quicktime"), journeyID: "j")
+        let again = try await queue.enqueue(PickedMedia(url: copy, filename: "VID2.mov", mimeType: "video/quicktime"), journeyID: "j")
         XCTAssertNil(again)
         XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path), "the duplicate's copy is removed")
     }
@@ -128,7 +128,7 @@ final class VideoUploadQueueTests: XCTestCase {
         let copy = directory.appending(path: "picked-copy.mov")
         try FileManager.default.copyItem(at: video.url, to: copy)
         let first = try await queue.enqueue(video, journeyID: "one")
-        let second = try await queue.enqueue(PickedVideo(url: copy, filename: "V.mov", mimeType: "video/quicktime"), journeyID: "two")
+        let second = try await queue.enqueue(PickedMedia(url: copy, filename: "V.mov", mimeType: "video/quicktime"), journeyID: "two")
         XCTAssertNotNil(first)
         XCTAssertNotNil(second)
     }
