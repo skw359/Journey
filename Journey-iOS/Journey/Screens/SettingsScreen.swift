@@ -183,7 +183,6 @@ struct SettingsScreen: View {
                     icon: "magnifyingglass",
                     iconColor: AppConstants.journeyGreen,
                     label: "Show journeys in iPhone search",
-                    detail: "Journey names, cities passed, dates, distances and travel modes appear in Spotlight. Routes, coordinates and places are never included.",
                     isOn: $showInSpotlight
                 )
             }
