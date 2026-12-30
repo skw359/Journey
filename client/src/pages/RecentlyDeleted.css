@@ -7,13 +7,17 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+/* The banner's 48px come off the sidebar's usual 300px, so the tabs don't jump */
+.trash-page .route-list-container.floating { top: 252px; }
 
 .trash-banner {
   flex-shrink: 0;
+  min-height: 48px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 20px;
+  padding: 8px 20px;
   background: rgba(255, 68, 68, 0.12);
   border-bottom: 1px solid rgba(255, 68, 68, 0.3);
   color: var(--text-primary);

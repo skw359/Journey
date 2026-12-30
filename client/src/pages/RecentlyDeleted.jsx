@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Trash2 } from 'lucide-react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
+import JourneyTabs from '../components/JourneyTabs';
 import FilterBar from '../components/FilterBar';
 import JourneyCard from '../components/JourneyCard';
 import RouteMap from '../components/RouteMap';
@@ -225,6 +226,7 @@ export default function RecentlyDeleted({ sidebarCollapsed = false, searchValue 
       <div className="full-screen-container">
         {!showEmptyState && (
           <Sidebar collapsed={sidebarCollapsed} floating>
+            <JourneyTabs />
             {hasAny && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
             <DateSearchChip dateWindow={dateWindow} count={filteredTrash.length} />
             <div className="route-list" style={{ overflowY: 'auto', flexGrow: 1 }}>
@@ -251,12 +253,15 @@ export default function RecentlyDeleted({ sidebarCollapsed = false, searchValue 
 
         <main className={`details-view-container${showEmptyState ? ' onboarding-layout' : ''}${currentRoute && !showEmptyState ? ' fullscreen-map' : ''}`}>
           {showEmptyState ? (
-            <section className="main-content empty-onboarding">
-              <div className="trash-empty-state">
-                <Trash2 size={48} />
-                <h2>Recently Deleted is empty</h2>
-              </div>
-            </section>
+            <>
+              <JourneyTabs standalone />
+              <section className="main-content empty-onboarding">
+                <div className="trash-empty-state">
+                  <Trash2 size={48} />
+                  <h2>Recently Deleted is empty</h2>
+                </div>
+              </section>
+            </>
           ) : currentRoute && (
             <JourneyStage
               routeId={currentRoute.id}

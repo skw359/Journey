@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Pencil, AlertCircle, X, Merge, Plane, Sparkles } from 'lucide-react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
+import JourneyTabs from '../components/JourneyTabs';
 import FilterBar from '../components/FilterBar';
 import JourneyCard from '../components/JourneyCard';
 import RouteMap from '../components/RouteMap';
@@ -671,6 +672,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
       <div className="full-screen-container">
         {!showOnboardingEmptyState && (
           <Sidebar collapsed={sidebarCollapsed} floating>
+            {!combineMode && <JourneyTabs />}
             {hasAnyRoutes && !combineMode && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
             {!combineMode && activeFilter === 'flight' && (
               <button className="import-flight-btn" onClick={() => setFlightImportOpen(true)}>
@@ -723,9 +725,12 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
         <main className={`details-view-container${showOnboardingEmptyState ? ' onboarding-layout' : ''}${currentRoute && !showOnboardingEmptyState ? ' fullscreen-map' : ''}`}>
 
           {showOnboardingEmptyState ? (
-            <section className="main-content empty-onboarding">
-              <FirstRunOnboarding />
-            </section>
+            <>
+              <JourneyTabs standalone />
+              <section className="main-content empty-onboarding">
+                <FirstRunOnboarding />
+              </section>
+            </>
           ) : currentRoute && (
             <JourneyStage
               routeId={currentRoute.id}

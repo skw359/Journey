@@ -53,11 +53,13 @@ App-level auth gating:
 
 Authenticated routes:
 
-- `/journeys` -> Dashboard
-- `/topjourneys` -> Top Journeys
+- `/journeys` -> Dashboard (header: Journeys; tab: All)
+- `/topjourneys` -> Top Journeys (tab: Top)
+- `/recently-deleted` -> Recently Deleted (tab: Deleted)
 - `/atlas` -> Atlas
 - `/heatmap` -> redirect to `/atlas?view=heatmap`
 - `/alltime` -> redirect to `/atlas`
+- `/funstats` -> Fun Stats (in the avatar menu)
 - `/settings` -> Settings
 - `/pair` -> Pair Client
 - `/review/:year?` -> Year in Review (linked from the Fun Stats banner)
@@ -179,6 +181,7 @@ Key features:
 ## Key Components
 
 - `Header`: top navigation, search input, profile menu
+- `JourneyTabs`: All / Top / Deleted, at the top of the sidebar on the three journey list pages
 - `Sidebar`: collapsible left panel wrapper
 - `RouteMap`: OpenLayers detail route map with tooltip hover overlays
 - `ReplayBar`: plays a journey back on `RouteMap`, with live stats, a chart to scrub and photo pop-ups

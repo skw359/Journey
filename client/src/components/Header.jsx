@@ -6,16 +6,14 @@ import { useLoadingContext } from '../context/LoadingContext';
 import './Header.css';
 
 const NAV_LINKS = [
-  { to: '/journeys', label: 'Dashboard' },
-  { to: '/topjourneys', label: 'Top Journeys' },
-  { to: '/atlas', label: 'Atlas' },
-  { to: '/recently-deleted', label: 'Recently Deleted' },
-  { to: '/funstats', label: 'Fun Stats' },
+  { to: '/journeys', label: 'Journeys', paths: ['/journeys', '/topjourneys', '/recently-deleted'] },
+  { to: '/atlas', label: 'Atlas', paths: ['/atlas'] },
 ];
 
 export default function Header({ onToggleSidebar, showSearch, searchValue, onSearchChange }) {
   const location = useLocation();
   const onSettings = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
+  const onFunStats = location.pathname === '/funstats' || location.pathname === '/review' || location.pathname.startsWith('/review/');
   const { user, logout, marcoEnabled } = useAuth();
   const { isLoading: dataLoading } = useLoadingContext();
   const searchRef = useRef(null);
@@ -24,7 +22,7 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const canToggleSidebar = typeof onToggleSidebar === 'function';
   const navLinks = marcoEnabled
-    ? [...NAV_LINKS, { to: '/marco', label: 'Marco' }]
+    ? [...NAV_LINKS, { to: '/marco', label: 'Marco', paths: ['/marco'] }]
     : NAV_LINKS;
 
   useEffect(() => {
@@ -50,24 +48,20 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
     }
   };
 
-  const handleProfileMenuBlur = (e) => {
-    if (!e.currentTarget.contains(e.relatedTarget)) {
-      if (closeProfileMenuTimeoutRef.current) {
-        clearTimeout(closeProfileMenuTimeoutRef.current);
-        closeProfileMenuTimeoutRef.current = null;
-      }
-      setProfileMenuOpen(false);
+  const closeProfileMenu = () => {
+    if (closeProfileMenuTimeoutRef.current) {
+      clearTimeout(closeProfileMenuTimeoutRef.current);
+      closeProfileMenuTimeoutRef.current = null;
     }
+    setProfileMenuOpen(false);
+  };
+
+  const handleProfileMenuBlur = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) closeProfileMenu();
   };
 
   const handleProfileMenuKeyDown = (e) => {
-    if (e.key === 'Escape') {
-      if (closeProfileMenuTimeoutRef.current) {
-        clearTimeout(closeProfileMenuTimeoutRef.current);
-        closeProfileMenuTimeoutRef.current = null;
-      }
-      setProfileMenuOpen(false);
-    }
+    if (e.key === 'Escape') closeProfileMenu();
   };
 
   const handleProfileMenuMouseEnter = () => {
@@ -110,7 +104,7 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
             <Link
               key={link.to}
               to={link.to}
-              className={`nav-link${location.pathname === link.to ? ' active' : ''}`}
+              className={`nav-link${link.paths.includes(location.pathname) ? ' active' : ''}`}
             >
               {link.label}
             </Link>
@@ -154,18 +148,20 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
           onKeyDown={handleProfileMenuKeyDown}
         >
           <Link
-            className={`header-avatar-link${onSettings ? ' active' : ''}`}
+            className={`header-avatar-link${onSettings || onFunStats ? ' active' : ''}`}
             to="/settings"
             title="Settings"
             aria-label="Settings"
             aria-haspopup="menu"
             aria-expanded={profileMenuOpen}
-            onClick={() => {
-              if (closeProfileMenuTimeoutRef.current) {
-                clearTimeout(closeProfileMenuTimeoutRef.current);
-                closeProfileMenuTimeoutRef.current = null;
+            onClick={(e) => {
+              // Touch screens can't hover, so a tap opens the menu; Settings is in it.
+              if (window.matchMedia('(hover: none)').matches) {
+                e.preventDefault();
+                handleProfileMenuMouseEnter();
+              } else {
+                closeProfileMenu();
               }
-              setProfileMenuOpen(false);
             }}
           >
             {user?.avatarUrl ? (
@@ -179,16 +175,18 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
 
           <div className="header-profile-dropdown" role="menu" aria-label="Profile actions">
             <Link
+              className={`header-profile-dropdown-item${onFunStats ? ' active' : ''}`}
+              to="/funstats"
+              role="menuitem"
+              onClick={closeProfileMenu}
+            >
+              Fun Stats
+            </Link>
+            <Link
               className={`header-profile-dropdown-item${onSettings ? ' active' : ''}`}
               to="/settings"
               role="menuitem"
-              onClick={() => {
-                if (closeProfileMenuTimeoutRef.current) {
-                  clearTimeout(closeProfileMenuTimeoutRef.current);
-                  closeProfileMenuTimeoutRef.current = null;
-                }
-                setProfileMenuOpen(false);
-              }}
+              onClick={closeProfileMenu}
             >
               Settings
             </Link>
@@ -196,11 +194,7 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
               type="button"
               className="header-profile-dropdown-item"
               onClick={() => {
-                if (closeProfileMenuTimeoutRef.current) {
-                  clearTimeout(closeProfileMenuTimeoutRef.current);
-                  closeProfileMenuTimeoutRef.current = null;
-                }
-                setProfileMenuOpen(false);
+                closeProfileMenu();
                 logout();
               }}
               role="menuitem"

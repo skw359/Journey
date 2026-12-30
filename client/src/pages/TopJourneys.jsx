@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
+import JourneyTabs from '../components/JourneyTabs';
 import FilterBar from '../components/FilterBar';
 import JourneyCard from '../components/JourneyCard';
 import RouteMap from '../components/RouteMap';
@@ -166,6 +167,7 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
       <div className="full-screen-container">
         {!showOnboardingEmptyState && (
           <Sidebar collapsed={sidebarCollapsed} floating>
+            <JourneyTabs />
             {hasAnyRoutes && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
             {hasAnyRoutes && (
               <div className="sort-options">
@@ -200,9 +202,12 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
 
         <main className={`details-view-container${showOnboardingEmptyState ? ' onboarding-layout' : ''}${currentRoute && !showOnboardingEmptyState ? ' fullscreen-map' : ''}`}>
           {showOnboardingEmptyState ? (
-            <section className="main-content empty-onboarding">
-              <FirstRunOnboarding />
-            </section>
+            <>
+              <JourneyTabs standalone />
+              <section className="main-content empty-onboarding">
+                <FirstRunOnboarding />
+              </section>
+            </>
           ) : currentRoute && (
             <JourneyStage
               routeId={currentRoute.id}
