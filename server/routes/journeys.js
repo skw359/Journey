@@ -136,7 +136,7 @@ router.get('/', async (req, res) => {
         await withTenantClient(req.userId, async (db) => {
             const { rows } = await db.query(`
                 SELECT r.id, r.name, r.date, r.start_time, r.end_time, r.distance, r.duration,
-                       r.watch_recorded, r.travel_mode, r.avg_speed, r.cities_passed, r.places_passed,
+                       r.watch_recorded, r.travel_mode, r.top_speed, r.avg_speed, r.cities_passed, r.places_passed,
                        (SELECT COUNT(*) FROM waypoints w WHERE w.route_id = r.id) AS waypoint_count,
                        (SELECT COUNT(*) FROM photos p WHERE p.route_id = r.id) AS photo_count,
                        (SELECT COALESCE(p.poster_filename, p.filename) FROM photos p
@@ -752,7 +752,7 @@ router.post('/:id/undo-combine', express.json(), async (req, res) => {
             const restoredIds = sources.map((entry) => entry.route.id);
             const { rows } = await db.query(
                 `SELECT r.id, r.name, r.date, r.start_time, r.end_time, r.distance, r.duration,
-                        r.watch_recorded, r.travel_mode, r.avg_speed,
+                        r.watch_recorded, r.travel_mode, r.top_speed, r.avg_speed,
                         (SELECT COUNT(*) FROM waypoints w WHERE w.route_id = r.id) AS waypoint_count,
                         (SELECT COUNT(*) FROM photos p WHERE p.route_id = r.id) AS photo_count
                  FROM routes r WHERE r.id = ANY($1)

@@ -30,6 +30,7 @@ const ENDPOINTS = [
           waypointCount: 487,
           photoCount: 3,
           travelMode: 'scooter',
+          topSpeed: '18.62',
           avgSpeed: '10.14',
         },
         {
@@ -43,6 +44,7 @@ const ENDPOINTS = [
           waypointCount: 1203,
           photoCount: 0,
           travelMode: 'foot',
+          topSpeed: '9.31',
           avgSpeed: '4.98',
         },
       ],

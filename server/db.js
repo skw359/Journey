@@ -969,6 +969,7 @@ function toApiSummary(row) {
     // First photo by upload order, matching the detail view's gallery order
     coverPhoto: row.cover_photo || null,
     travelMode: row.travel_mode || null,
+    topSpeed: row.top_speed != null ? Number(row.top_speed).toFixed(2) : null,
     avgSpeed: row.avg_speed != null ? Number(row.avg_speed).toFixed(2) : null,
     citiesPassed: row.cities_passed || [],
     placesPassed: row.places_passed || [],

@@ -71,6 +71,26 @@ test('journey editing and lifecycle', { skip: h.skipReason() }, async (t) => {
         }
     });
 
+    await t.test('journey summaries carry the top speed shown on the detail page', async () => {
+        const a = await upload();
+        const b = await upload();
+        await pool.query(`UPDATE ${schema}.routes SET top_speed = 91.5, avg_speed = 12 WHERE id = $1`, [a.id]);
+        await pool.query(`UPDATE ${schema}.routes SET top_speed = NULL WHERE id = $1`, [b.id]);
+
+        const list = (await owner.get('/api/routes')).data;
+        const listed = list.find((r) => r.id === a.id);
+        assert.equal(listed.topSpeed, '91.50');
+        assert.equal(listed.avgSpeed, '12.00');
+        assert.equal(listed.topSpeed, (await owner.get(`/api/routes/${a.id}`)).data.topSpeed);
+        assert.equal(list.find((r) => r.id === b.id).topSpeed, null);
+
+        const combined = await owner.post('/api/routes/combine', { json: { journeyIds: [a.id, b.id] } });
+        assert.equal(combined.status, 200, combined.text);
+        const undo = await owner.post(`/api/routes/${combined.data.route.id}/undo-combine`);
+        assert.equal(undo.status, 200, undo.text);
+        assert.equal(undo.data.restoredJourneys.find((r) => r.id === a.id).topSpeed, '91.50');
+    });
+
     await t.test('concurrent and batched point deletes stay consistent', async () => {
         const j = await upload({ count: 300 });
         const results = await Promise.all([1, 2, 3].map(() => owner.delete(`/api/routes/${j.id}/points/10`)));

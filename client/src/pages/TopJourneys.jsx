@@ -152,7 +152,7 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
       switch (activeSort) {
         case 'distance': return parseFloat(b.distance) - parseFloat(a.distance);
         case 'duration': return parseDuration(b.duration) - parseDuration(a.duration);
-        case 'topSpeed': return parseFloat(b.avgSpeed || 0) - parseFloat(a.avgSpeed || 0);
+        case 'topSpeed': return parseFloat(b.topSpeed || 0) - parseFloat(a.topSpeed || 0);
         default: return parseFloat(b.distance) - parseFloat(a.distance);
       }
     });
