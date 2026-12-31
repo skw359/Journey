@@ -1,6 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Pencil, AlertCircle, X, Merge, Plane, Sparkles } from 'lucide-react';
+import { AlertCircle, X, Merge, Plane } from 'lucide-react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
 import JourneyTabs from '../components/JourneyTabs';
@@ -14,9 +14,10 @@ import JourneyTopOverlay from '../components/JourneyTopOverlay';
 import JourneyStage from '../components/JourneyStage';
 import JourneyDetails from '../components/JourneyDetails';
 import FlightImportModal from '../components/FlightImportModal';
+import RenameJourneyModal from '../components/RenameJourneyModal';
 import ShareModal from '../components/ShareModal';
 import DateSearchChip from '../components/DateSearchChip';
-import { fetchRoutes, fetchRouteDetail, fetchRouteMedia, deleteRoute, renameRoute, resetRouteName, updateTravelMode as apiUpdateTravelMode, uploadPhotos as apiUploadPhotos, deletePhoto as apiDeletePhoto, deleteDataPoint, combineJourneys, undoCombine } from '../api/journeys';
+import { fetchRoutes, fetchRouteDetail, fetchRouteMedia, deleteRoute, updateTravelMode as apiUpdateTravelMode, uploadPhotos as apiUploadPhotos, deletePhoto as apiDeletePhoto, deleteDataPoint, combineJourneys, undoCombine } from '../api/journeys';
 import { createLruCache, ROUTE_CACHE_LIMITS } from '../utils/lruCache';
 import { formatTime } from '../utils/formatters';
 import { isVideo, isViewable, previewFilename, coverFilename, describeFiles, describeMedia } from '../utils/media';
@@ -70,7 +71,6 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const [deletePhotoModalOpen, setDeletePhotoModalOpen] = useState(false);
   const [photoToDelete, setPhotoToDelete] = useState(null);
   const [renameModalOpen, setRenameModalOpen] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
   const [pointDeleteModalOpen, setPointDeleteModalOpen] = useState(false);
   const [pointToDelete, setPointToDelete] = useState(null);
 
@@ -291,61 +291,11 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
     }
   };
 
-  const handleRename = async () => {
-    if (!currentRouteId || !renameValue.trim() || renameValue.trim() === currentRoute?.name) {
-      setRenameModalOpen(false);
-      return;
-    }
-
-    const newName = renameValue.trim();
-    const oldName = currentRoute.name;
-    const oldNameSource = currentRoute.nameSource;
-
-    setCurrentRoute(prev => {
-      if (!prev || prev.id !== currentRouteId) return prev;
-      const updated = { ...prev, name: newName, nameSource: 'user' };
-      cacheRouteDetail(updated);
-      return updated;
-    });
-    setAllRoutes(prev => prev.map(r => r.id === currentRouteId ? { ...r, name: newName } : r));
-    setRenameModalOpen(false);
-
-    try {
-      const tid = toast.loading('Renaming journey...');
-      await renameRoute(currentRouteId, newName);
-      toast.dismiss(tid);
-      toast.success('Journey renamed');
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to rename journey');
-      setCurrentRoute(prev => {
-        if (!prev || prev.id !== currentRouteId) return prev;
-        const reverted = { ...prev, name: oldName, nameSource: oldNameSource };
-        cacheRouteDetail(reverted);
-        return reverted;
-      });
-      setAllRoutes(prev => prev.map(r => r.id === currentRouteId ? { ...r, name: oldName } : r));
-    }
-  };
-
-  const handleResetName = async () => {
-    if (!currentRouteId) return;
-    const routeId = currentRouteId;
-    setRenameModalOpen(false);
-    try {
-      const route = await resetRouteName(routeId);
-      setCurrentRoute(prev => {
-        if (!prev || prev.id !== routeId) return prev;
-        const updated = { ...prev, name: route.name, nameSource: route.nameSource };
-        cacheRouteDetail(updated);
-        return updated;
-      });
-      setAllRoutes(prev => prev.map(r => r.id === routeId ? { ...r, name: route.name } : r));
-      toast.success('Name removed');
-    } catch (err) {
-      console.error(err);
-      toast.error(err.message || 'Could not remove the name');
-    }
+  const applyRouteName = (routeId, { name, nameSource }) => {
+    const cached = routeCacheRef.current.get(routeId);
+    if (cached) cacheRouteDetail({ ...cached, name, nameSource });
+    setCurrentRoute(prev => (prev?.id === routeId ? { ...prev, name, nameSource } : prev));
+    setAllRoutes(prev => prev.map(r => (r.id === routeId ? { ...r, name } : r)));
   };
 
   const handleUpdateTravelMode = async (mode) => {
@@ -774,7 +724,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
                     travelModeDropdownOpen={travelModeDropdownOpen}
                     onToggleTravelModeDropdown={(e) => { e?.stopPropagation?.(); setTravelModeDropdownOpen(prev => !prev); }}
                     onUpdateTravelMode={handleUpdateTravelMode}
-                    onRename={() => { setRenameValue(currentRoute.name); setRenameModalOpen(true); }}
+                    onRename={() => setRenameModalOpen(true)}
                     onShare={() => setShareModalOpen(true)}
                     onCombine={() => setCombineMode(true)}
                     onDelete={() => setDeleteModalOpen(true)}
@@ -848,41 +798,12 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
         </div>
       </Modal>
 
-      <Modal open={renameModalOpen} onClose={() => { setRenameModalOpen(false); }}>
-        <div className="modal-header rename-header">
-          <Pencil size={24} />
-          <h3>Rename Journey</h3>
-        </div>
-        <div className="modal-body">
-          <p>Enter a new name for this journey.</p>
-          {currentRoute?.nameSource === 'predicted' && (
-            <p className="rename-predicted-note">
-              <Sparkles size={14} aria-hidden="true" />
-              <span>
-                Named automatically from journeys like this one. Renaming it teaches Journey for next time.{' '}
-                <button type="button" className="rename-predicted-remove" onClick={handleResetName}>Remove this name</button>
-              </span>
-            </p>
-          )}
-          <input
-            type="text"
-            className="modern-input"
-            placeholder="New journey name..."
-            autoComplete="off"
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); }}
-            autoFocus
-          />
-        </div>
-        <div className="modal-buttons">
-          <button className="modal-btn modal-btn-cancel" onClick={() => { setRenameModalOpen(false); }}>Cancel</button>
-          <button className="modal-btn modal-btn-confirm" onClick={handleRename}>
-            <span className="btn-text">Rename</span>
-            <span className="btn-loader" />
-          </button>
-        </div>
-      </Modal>
+      <RenameJourneyModal
+        route={currentRoute}
+        open={renameModalOpen}
+        onClose={() => setRenameModalOpen(false)}
+        onNameChange={applyRouteName}
+      />
 
       <Modal open={pointDeleteModalOpen} onClose={() => { setPointDeleteModalOpen(false); setPointToDelete(null); }}>
         <div className="modal-header">

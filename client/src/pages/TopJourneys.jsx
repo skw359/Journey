@@ -9,6 +9,7 @@ import JourneyTopOverlay from '../components/JourneyTopOverlay';
 import JourneyStage from '../components/JourneyStage';
 import JourneyDetails from '../components/JourneyDetails';
 import FirstRunOnboarding from '../components/FirstRunOnboarding';
+import RenameJourneyModal from '../components/RenameJourneyModal';
 import { fetchRoutes, fetchRouteDetail } from '../api/journeys';
 import { createLruCache, ROUTE_CACHE_LIMITS } from '../utils/lruCache';
 import useGeoLabel from '../hooks/useGeoLabel';
@@ -33,6 +34,7 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
   const [isLoading, setIsLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [measureActive, setMeasureActive] = useState(false);
+  const [renameModalOpen, setRenameModalOpen] = useState(false);
   const loaderRef = useRef(null);
   const currentRouteIdRef = useRef(currentRouteId);
   const fullDetailRouteIdsRef = useRef(new Set());
@@ -146,6 +148,13 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
     load();
   }, [loadRouteWithAnimation]);
 
+  const applyRouteName = (routeId, { name, nameSource }) => {
+    const cached = routeCacheRef.current.get(routeId);
+    if (cached) routeCacheRef.current.set(routeId, { ...cached, name, nameSource });
+    setCurrentRoute(prev => (prev?.id === routeId ? { ...prev, name, nameSource } : prev));
+    setAllRoutes(prev => prev.map(r => (r.id === routeId ? { ...r, name } : r)));
+  };
+
   const sortedRoutes = allRoutes
     .filter(r => activeFilter === 'all' || r.travelMode === activeFilter)
     .sort((a, b) => {
@@ -231,6 +240,7 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
                     geoLoading={geoLoading}
                     measureActive={measureActive}
                     onToggleMeasure={() => setMeasureActive(prev => !prev)}
+                    onRename={() => setRenameModalOpen(true)}
                   />
                 </>
               )}
@@ -243,6 +253,13 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
           )}
         </main>
       </div>
+
+      <RenameJourneyModal
+        route={currentRoute}
+        open={renameModalOpen}
+        onClose={() => setRenameModalOpen(false)}
+        onNameChange={applyRouteName}
+      />
     </div>
   );
 }

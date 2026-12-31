@@ -193,6 +193,7 @@ Key features:
 - `FilterBar`: travel-mode filtering controls
 - `TopLoader`: transition loading indicator
 - `Modal`: shared modal shell
+- `RenameJourneyModal`: renames a journey, on All and Top
 - `FirstRunOnboarding`: zero-data onboarding surface
 
 ## Maps and Performance Details
