@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from 'react';
+import CitiesPassed from './CitiesPassed';
 import TravelModeBadge from './TravelModeBadge';
 import { useUnits } from '../context/UnitsContext';
 import './JourneyCard.css';
@@ -49,10 +50,11 @@ export default memo(function JourneyCard({ route, active, onClick, variant, rank
       </div>
       {note && <div className="route-card-note">{note}</div>}
       {intermediate.length > 0 && (
-        <span className="cities-passed">
-          Passed through {intermediate.length} {intermediate.length === 1 ? 'city' : 'cities'}
-          <span className="cities-passed-tooltip">{intermediate.join(', ')}</span>
-        </span>
+        <CitiesPassed
+          cities={intermediate}
+          start={route.citiesPassed[0]}
+          end={route.citiesPassed[route.citiesPassed.length - 1]}
+        />
       )}
     </div>
   );

@@ -189,6 +189,7 @@ Key features:
 - `ElevationChart`, `SpeedChart`, `AccelerationChart`: telemetry visualizations
 - `PhotoGallery` + `PhotoViewer`: media upload/view/delete flow
 - `JourneyCard`: compact route list card
+- `CitiesPassed`: the city count on a journey card and the panel listing the cities in travel order
 - `FilterBar`: travel-mode filtering controls
 - `TopLoader`: transition loading indicator
 - `Modal`: shared modal shell

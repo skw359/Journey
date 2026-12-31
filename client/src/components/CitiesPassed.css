@@ -1,0 +1,100 @@
+.cities-passed {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 0.78em;
+  line-height: inherit;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-underline-offset: 3px;
+}
+.cities-passed:hover,
+.cities-passed[aria-expanded="true"] {
+  color: var(--text-primary);
+}
+.cities-passed:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* In <body>, so the sidebar's scrolling list can't clip it */
+.cities-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1200;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(260px, calc(100vw - 24px));
+  max-height: min(440px, calc(100vh - 24px));
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-family-sans);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.cities-panel.two-columns {
+  width: 380px;
+  max-width: calc(100vw - 24px);
+}
+
+.cities-panel-header {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+.cities-panel-header strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.cities-panel-header span {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.cities-panel-list {
+  display: grid;
+  gap: 7px 16px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-muted) transparent;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.cities-panel-list:focus { outline: none; }
+.two-columns .cities-panel-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cities-panel-list li {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.cities-panel-number {
+  flex-shrink: 0;
+  min-width: 2ch;
+  text-align: right;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.cities-panel-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

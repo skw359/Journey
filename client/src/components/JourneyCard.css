@@ -106,37 +106,6 @@
   line-height: 1.35;
 }
 
-.route-list .route-card .cities-passed {
-  position: relative;
-  display: inline-block;
-  margin-top: 6px;
-  font-size: 0.78em;
-  color: var(--text-secondary);
-  cursor: help;
-}
-
-.route-list .route-card .cities-passed-tooltip {
-  display: none;
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  font-size: 0.92em;
-  white-space: normal;
-  width: max-content;
-  max-width: 220px;
-  line-height: 1.4;
-  z-index: 10;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.route-list .route-card .cities-passed:hover .cities-passed-tooltip {
-  display: block;
-}
-
 /* Journeys with photos: the first photo fills the card, under a scrim that
    keeps the text readable on any photo, in either theme. */
 .route-list .route-card.has-photo {
@@ -218,12 +187,13 @@
   color: rgba(255, 255, 255, 0.78);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
+.route-list .route-card.has-photo .cities-passed:hover,
+.route-list .route-card.has-photo .cities-passed[aria-expanded="true"] {
+  color: #fff;
+}
 .route-list .route-card.has-photo .travel-mode-badge {
   background-color: rgba(0, 0, 0, 0.6);
 }
 [data-theme="light"] .route-list .route-card.has-photo .travel-mode-badge {
   background-color: rgba(255, 255, 255, 0.9);
-}
-.route-list .route-card.has-photo .cities-passed-tooltip {
-  text-shadow: none;
 }
