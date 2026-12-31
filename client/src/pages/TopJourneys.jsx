@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
-import JourneyTabs from '../components/JourneyTabs';
+import JourneyTabs, { EmptyPageTabs } from '../components/JourneyTabs';
 import FilterBar from '../components/FilterBar';
 import JourneyCard from '../components/JourneyCard';
 import RouteMap from '../components/RouteMap';
@@ -211,7 +211,7 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
         <main className={`details-view-container${showOnboardingEmptyState ? ' onboarding-layout' : ''}${currentRoute && !showOnboardingEmptyState ? ' fullscreen-map' : ''}`}>
           {showOnboardingEmptyState ? (
             <>
-              <JourneyTabs standalone />
+              <EmptyPageTabs />
               <section className="main-content empty-onboarding">
                 <FirstRunOnboarding />
               </section>

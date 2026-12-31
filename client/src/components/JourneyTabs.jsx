@@ -1,6 +1,7 @@
-import { useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ActivePathContext } from '../context/activePath';
+import { fetchTrash } from '../api/journeys';
 import './JourneyTabs.css';
 
 const TABS = [
@@ -26,4 +27,19 @@ export default function JourneyTabs({ standalone = false }) {
       ))}
     </nav>
   );
+}
+
+// With no journeys, the tabs only matter if there's a deleted one to restore.
+export function EmptyPageTabs({ justDeleted = false }) {
+  const [hasDeleted, setHasDeleted] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTrash()
+      .then(items => items.length > 0, () => true) // can't tell: keep Deleted reachable
+      .then(found => { if (!cancelled) setHasDeleted(found); });
+    return () => { cancelled = true; };
+  }, []);
+
+  return hasDeleted || justDeleted ? <JourneyTabs standalone /> : null;
 }

@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { AlertCircle, X, Merge, Plane } from 'lucide-react';
 import TopLoader from '../components/TopLoader';
 import Sidebar from '../components/Sidebar';
-import JourneyTabs from '../components/JourneyTabs';
+import JourneyTabs, { EmptyPageTabs } from '../components/JourneyTabs';
 import FilterBar from '../components/FilterBar';
 import JourneyCard from '../components/JourneyCard';
 import RouteMap from '../components/RouteMap';
@@ -68,6 +68,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const [uploadProgress, setUploadProgress] = useState(null);
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [justDeleted, setJustDeleted] = useState(false);
   const [deletePhotoModalOpen, setDeletePhotoModalOpen] = useState(false);
   const [photoToDelete, setPhotoToDelete] = useState(null);
   const [renameModalOpen, setRenameModalOpen] = useState(false);
@@ -279,6 +280,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
     try {
       const tid = toast.loading('Moving journey to Recently Deleted...');
       await deleteRoute(routeToDeleteId);
+      setJustDeleted(true);
       toast.dismiss(tid);
       toast.success('Journey moved to Recently Deleted', undefined, {
         actionLabel: 'View',
@@ -680,7 +682,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
 
           {showOnboardingEmptyState ? (
             <>
-              <JourneyTabs standalone />
+              <EmptyPageTabs justDeleted={justDeleted} />
               <section className="main-content empty-onboarding">
                 <FirstRunOnboarding />
               </section>
