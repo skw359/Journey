@@ -671,8 +671,12 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
 
       <div className="full-screen-container">
         {!showOnboardingEmptyState && (
-          <Sidebar collapsed={sidebarCollapsed} floating>
-            {!combineMode && <JourneyTabs />}
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            floating
+            tabs={!combineMode && <JourneyTabs />}
+            ready={hasAnyRoutes}
+          >
             {hasAnyRoutes && !combineMode && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
             {!combineMode && activeFilter === 'flight' && (
               <button className="import-flight-btn" onClick={() => setFlightImportOpen(true)}>

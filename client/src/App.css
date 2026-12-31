@@ -120,6 +120,17 @@ body {
   transition: opacity 200ms ease;
 }
 
+/* Switching journey tabs: the sidebar stays above the backdrop and only its content fades */
+.route-transition-tabs .route-list-container.floating {
+  z-index: 9001;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-transition-tabs.route-transition-exiting .sidebar-content {
+    opacity: 0;
+  }
+}
+
 .route-transition-lock .route-transition-stage {
   pointer-events: none;
 }

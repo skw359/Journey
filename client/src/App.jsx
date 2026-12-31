@@ -1,6 +1,7 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, startTransition, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
+import { ActivePathContext } from './context/activePath';
 import Header from './components/Header';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -33,6 +34,9 @@ const SharedJourney = lazy(() => import('./pages/SharedJourney'));
 
 const PAGE_TRANSITION_MS = 200;
 
+// Tabs of one sidebar, which stays on screen while switching between them.
+const JOURNEY_TAB_PATHS = ['/journeys', '/topjourneys', '/recently-deleted'];
+
 // Settings sections, and review years, share one page, so moving between them skips the page transition.
 function pageKeyFor(pathname) {
   if (pathname.startsWith('/settings/')) return '/settings';
@@ -51,13 +55,11 @@ function getLocationKey(location) {
 function getSidebarRouteKey(pathname) {
   switch (pathname) {
     case '/journeys':
-      return 'journeys';
     case '/topjourneys':
-      return 'topjourneys';
+    case '/recently-deleted':
+      return 'journeys';
     case '/atlas':
       return 'atlas';
-    case '/recently-deleted':
-      return 'recentlyDeleted';
     default:
       return null;
   }
@@ -99,12 +101,11 @@ export default function App() {
   const { isLoading, isSetup, isAuthenticated, needsMigration } = useAuth();
   const [displayLocation, setDisplayLocation] = useState(location);
   const [transitionState, setTransitionState] = useState('entered');
+  const [switchingTabs, setSwitchingTabs] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState({
     journeys: false,
-    topjourneys: false,
     atlas: false,
-    recentlyDeleted: false,
   });
   const exitTimeoutRef = useRef(null);
   const enterTimeoutRef = useRef(null);
@@ -136,6 +137,7 @@ export default function App() {
     if (enterTimeoutRef.current) clearTimeout(enterTimeoutRef.current);
 
     setTransitionState('exiting');
+    setSwitchingTabs(JOURNEY_TAB_PATHS.includes(currentPage) && JOURNEY_TAB_PATHS.includes(displayedPage));
     const nextLocation = location;
     const transitionSeq = ++transitionSeqRef.current;
 
@@ -147,8 +149,11 @@ export default function App() {
       }
       if (transitionSeq !== transitionSeqRef.current) return;
 
-      setDisplayLocation(nextLocation);
-      setTransitionState('entering');
+      // As a transition, so Suspense keeps the old page (and its sidebar) up until the new one can render
+      startTransition(() => {
+        setDisplayLocation(nextLocation);
+        setTransitionState('entering');
+      });
       exitTimeoutRef.current = null;
 
       enterTimeoutRef.current = setTimeout(() => {
@@ -215,10 +220,14 @@ export default function App() {
     }
     : undefined;
 
-  const transitionClass = `route-transition-shell route-transition-${transitionState}${transitionState === 'entered' ? '' : ' route-transition-lock'}`;
+  const transitionClasses = ['route-transition-shell', `route-transition-${transitionState}`];
+  if (transitionState !== 'entered') {
+    transitionClasses.push('route-transition-lock');
+    if (switchingTabs) transitionClasses.push('route-transition-tabs');
+  }
 
   return (
-    <div className={transitionClass}>
+    <div className={transitionClasses.join(' ')}>
       <Header
         onToggleSidebar={onToggleSidebar}
         showSearch={displayedPath === '/journeys' || displayedPath === '/recently-deleted'}
@@ -229,32 +238,34 @@ export default function App() {
         <Suspense fallback={null}>
           <div className="route-transition-content">
             <ErrorBoundary key={displayedPath}>
-              <Routes location={displayLocation}>
-                <Route path="/" element={<Navigate to="/journeys" replace />} />
-                <Route
-                  path="/journeys"
-                  element={<Dashboard sidebarCollapsed={sidebarCollapsed.journeys} searchValue={searchValue} />}
-                />
-                <Route
-                  path="/topjourneys"
-                  element={<TopJourneys sidebarCollapsed={sidebarCollapsed.topjourneys} />}
-                />
-                <Route path="/heatmap" element={<Navigate to="/atlas?view=heatmap" replace />} />
-                <Route path="/alltime" element={<Navigate to="/atlas" replace />} />
-                <Route path="/atlas" element={<Atlas sidebarCollapsed={sidebarCollapsed.atlas} />} />
-                <Route
-                  path="/recently-deleted"
-                  element={<RecentlyDeleted sidebarCollapsed={sidebarCollapsed.recentlyDeleted} searchValue={searchValue} />}
-                />
-                <Route path="/funstats" element={<FunStats />} />
-                <Route path="/marco" element={<Marco />} />
-                <Route path="/review/:year?" element={<YearInReview />} />
-                <Route path="/settings/:section?" element={<Settings />} />
-                <Route path="/pair" element={<PairClient />} />
-                <Route path="/api.html" element={<ApiDocs />} />
-                <Route path="/api-docs" element={<ApiDocs />} />
-                <Route path="*" element={<Navigate to="/journeys" replace />} />
-              </Routes>
+              <ActivePathContext.Provider value={location.pathname}>
+                <Routes location={displayLocation}>
+                  <Route path="/" element={<Navigate to="/journeys" replace />} />
+                  <Route
+                    path="/journeys"
+                    element={<Dashboard sidebarCollapsed={sidebarCollapsed.journeys} searchValue={searchValue} />}
+                  />
+                  <Route
+                    path="/topjourneys"
+                    element={<TopJourneys sidebarCollapsed={sidebarCollapsed.journeys} />}
+                  />
+                  <Route path="/heatmap" element={<Navigate to="/atlas?view=heatmap" replace />} />
+                  <Route path="/alltime" element={<Navigate to="/atlas" replace />} />
+                  <Route path="/atlas" element={<Atlas sidebarCollapsed={sidebarCollapsed.atlas} />} />
+                  <Route
+                    path="/recently-deleted"
+                    element={<RecentlyDeleted sidebarCollapsed={sidebarCollapsed.journeys} searchValue={searchValue} />}
+                  />
+                  <Route path="/funstats" element={<FunStats />} />
+                  <Route path="/marco" element={<Marco />} />
+                  <Route path="/review/:year?" element={<YearInReview />} />
+                  <Route path="/settings/:section?" element={<Settings />} />
+                  <Route path="/pair" element={<PairClient />} />
+                  <Route path="/api.html" element={<ApiDocs />} />
+                  <Route path="/api-docs" element={<ApiDocs />} />
+                  <Route path="*" element={<Navigate to="/journeys" replace />} />
+                </Routes>
+              </ActivePathContext.Provider>
             </ErrorBoundary>
           </div>
         </Suspense>

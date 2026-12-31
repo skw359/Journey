@@ -2,13 +2,10 @@
    "you are viewing deleted journeys" banner and adjust the layout to fit it. */
 
 .trash-page .full-screen-container {
-  position: relative;
   height: auto;
   flex: 1 1 auto;
   min-height: 0;
 }
-/* The banner's 48px come off the sidebar's usual 300px, so the tabs don't jump */
-.trash-page .route-list-container.floating { top: 252px; }
 
 .trash-banner {
   flex-shrink: 0;
@@ -57,6 +54,15 @@
 .trash-empty-btn:hover {
   background: var(--accent-danger);
   color: #fff;
+}
+
+/* Keeps the message clear of the sidebar: beside it, or above it on a phone */
+.trash-page .empty-onboarding.with-sidebar { padding-left: 370px; }
+@media (max-width: 680px) {
+  .trash-page .empty-onboarding.with-sidebar {
+    padding-left: 0;
+    align-items: flex-start;
+  }
 }
 
 .trash-empty-state {

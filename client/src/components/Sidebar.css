@@ -21,6 +21,20 @@
   white-space: nowrap;
 }
 
+.sidebar-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.sidebar-content.ready { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-content { transition: none; }
+}
+
 /* Floating glass variant — overlays the fullscreen map */
 .route-list-container.floating {
   position: absolute;

@@ -224,44 +224,38 @@ export default function RecentlyDeleted({ sidebarCollapsed = false, searchValue 
       </div>
 
       <div className="full-screen-container">
-        {!showEmptyState && (
-          <Sidebar collapsed={sidebarCollapsed} floating>
-            <JourneyTabs />
-            {hasAny && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
-            <DateSearchChip dateWindow={dateWindow} count={filteredTrash.length} />
-            <div className="route-list" style={{ overflowY: 'auto', flexGrow: 1 }}>
-              {showFilteredEmptyState ? (
-                <p className="dashboard-empty-filter">
-                  {dateWindow
-                    ? `No deleted journeys found for ${dateWindow.label}.`
-                    : 'No matching deleted journeys could be found with the current search parameters.'}
-                </p>
-              ) : (
-                filteredTrash.map(item => (
-                  <JourneyCard
-                    key={item.id}
-                    route={item}
-                    active={item.id === currentTrashId}
-                    onClick={(id) => loadTrashDetail(id)}
-                    note={describeTrash(item)}
-                  />
-                ))
-              )}
-            </div>
-          </Sidebar>
-        )}
+        <Sidebar collapsed={sidebarCollapsed} floating tabs={<JourneyTabs />} ready={hasAny}>
+          {hasAny && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
+          <DateSearchChip dateWindow={dateWindow} count={filteredTrash.length} />
+          <div className="route-list" style={{ overflowY: 'auto', flexGrow: 1 }}>
+            {showFilteredEmptyState ? (
+              <p className="dashboard-empty-filter">
+                {dateWindow
+                  ? `No deleted journeys found for ${dateWindow.label}.`
+                  : 'No matching deleted journeys could be found with the current search parameters.'}
+              </p>
+            ) : (
+              filteredTrash.map(item => (
+                <JourneyCard
+                  key={item.id}
+                  route={item}
+                  active={item.id === currentTrashId}
+                  onClick={(id) => loadTrashDetail(id)}
+                  note={describeTrash(item)}
+                />
+              ))
+            )}
+          </div>
+        </Sidebar>
 
         <main className={`details-view-container${showEmptyState ? ' onboarding-layout' : ''}${currentRoute && !showEmptyState ? ' fullscreen-map' : ''}`}>
           {showEmptyState ? (
-            <>
-              <JourneyTabs standalone />
-              <section className="main-content empty-onboarding">
-                <div className="trash-empty-state">
-                  <Trash2 size={48} />
-                  <h2>Recently Deleted is empty</h2>
-                </div>
-              </section>
-            </>
+            <section className={`main-content empty-onboarding${sidebarCollapsed ? '' : ' with-sidebar'}`}>
+              <div className="trash-empty-state">
+                <Trash2 size={48} />
+                <h2>Recently Deleted is empty</h2>
+              </div>
+            </section>
           ) : currentRoute && (
             <JourneyStage
               routeId={currentRoute.id}

@@ -166,8 +166,7 @@ export default function TopJourneys({ sidebarCollapsed = false }) {
 
       <div className="full-screen-container">
         {!showOnboardingEmptyState && (
-          <Sidebar collapsed={sidebarCollapsed} floating>
-            <JourneyTabs />
+          <Sidebar collapsed={sidebarCollapsed} floating tabs={<JourneyTabs />} ready={hasAnyRoutes}>
             {hasAnyRoutes && <FilterBar active={activeFilter} onChange={setActiveFilter} />}
             {hasAnyRoutes && (
               <div className="sort-options">
