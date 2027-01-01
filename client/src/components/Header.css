@@ -28,6 +28,7 @@
   border-radius: 8px;
   transition: background-color 0.2s ease;
   user-select: none;
+  text-decoration: none;
 }
 .brand-container:hover { background-color: var(--bg-tertiary); }
 .brand-container:active { transform: scale(0.98); }

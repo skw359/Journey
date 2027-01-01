@@ -82,20 +82,32 @@ export default function Header({ onToggleSidebar, showSearch, searchValue, onSea
     }, 180);
   };
 
+  const brand = (
+    <>
+      <div className="brand-icon">
+        <img src="/logo.png" alt="Journey" width={24} height={24} />
+      </div>
+      <span className="brand-text">Journey</span>
+    </>
+  );
+
   return (
     <header className="app-navbar">
       <div className="header-left-group">
-        <div
-          className="brand-container"
-          onClick={canToggleSidebar ? onToggleSidebar : undefined}
-          title={canToggleSidebar ? 'Toggle Sidebar' : undefined}
-          style={canToggleSidebar ? { cursor: 'pointer' } : undefined}
-        >
-          <div className="brand-icon">
-            <img src="/logo.png" alt="Journey" width={24} height={24} />
+        {onSettings ? (
+          <Link className="brand-container" to="/journeys" title="Go to Journeys">
+            {brand}
+          </Link>
+        ) : (
+          <div
+            className="brand-container"
+            onClick={canToggleSidebar ? onToggleSidebar : undefined}
+            title={canToggleSidebar ? 'Toggle Sidebar' : undefined}
+            style={canToggleSidebar ? { cursor: 'pointer' } : undefined}
+          >
+            {brand}
           </div>
-          <span className="brand-text">Journey</span>
-        </div>
+        )}
 
         <div className="header-separator" />
 
