@@ -6,7 +6,7 @@ import { buildTimeline, momentAt, photoMoments } from '../utils/replay';
 import { hasPoster, isVideo, thumbUrl } from '../utils/media';
 import './ReplayBar.css';
 
-const RATES = [0.5, 1, 2, 4];
+const RATES = [0.25, 0.5, 1, 2, 4];
 const RATE_KEY = 'replayRate';
 // 1× plays the timeline at half speed, so a replay takes one to two minutes.
 const BASE_PACE = 0.5;

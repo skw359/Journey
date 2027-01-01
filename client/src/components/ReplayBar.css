@@ -66,7 +66,7 @@
   grid-area: stats;
   display: flex;
   align-items: baseline;
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
   overflow: hidden;
   color: rgba(255, 255, 255, 0.65);
@@ -120,6 +120,7 @@
   font-weight: 600;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
+.replay-rates .replay-tool { min-width: 28px; padding: 0 4px; }
 .replay-close { grid-area: close; }
 .replay-tool:hover,
 .replay-close:hover {
@@ -252,10 +253,8 @@
       "tools tools tools";
     width: calc(100% - 24px);
   }
-  .replay-stats { gap: 10px; }
-  .replay-tools { justify-content: space-between; }
-  .replay-tool { height: 34px; min-width: 40px; }
-  .replay-rates .replay-tool { min-width: 32px; padding: 0 4px; }
+  .replay-tools { flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+  .replay-tool { height: 34px; min-width: 36px; padding: 0 4px; }
   .journey-stage.is-replaying .ol-attribution { bottom: 184px; }
   /* The open list would cover the bar; it comes back when the replay closes. */
   .full-screen-container:has(.journey-stage.is-replaying) .route-list-container.floating { display: none; }
