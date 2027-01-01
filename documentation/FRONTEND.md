@@ -207,6 +207,7 @@ Key features:
 Journey replay:
 
 - `client/src/utils/replay.js` turns a journey into a 30 to 60 second timeline, shortening long stops and recording gaps; without usable point times, points are spread evenly from start to end
+- `ReplayBar` plays that timeline at half speed by default (shown as 1×), so a replay takes one to two minutes; 0.5×, 2× and 4× are also offered, and the choice is remembered in `localStorage` key `replayRate`
 - `client/src/utils/routeReplay.js` draws the travelled line, marker and photo pop-up, and moves the camera; each frame updates the map and bar without re-rendering React
 - the bar's 3D button swaps in `client/src/utils/replay3d.js`, a tilted MapLibre GL map with the same methods as `routeReplay.js`, whose camera flies behind the marker; buildings stand up when zoomed in, the ground is flat. MapLibre is downloaded only when 3D is first used, the choice is remembered in `localStorage` key `replay3d`, and the flat replay carries on if 3D can't load (it needs WebGL2)
 - both maps draw the style in `client/src/utils/basemapLayers.js`

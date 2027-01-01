@@ -20,7 +20,7 @@ const FOLLOW_PITCH = 60;
 const OVERVIEW_PITCH = 45;
 const MIN_FOLLOW_ZOOM = 3;
 const MAX_FOLLOW_ZOOM = 16.5;
-// The follow camera is zoomed so the ground passes at about this pace.
+// The follow camera is zoomed so the ground passes at about this pace at 2× speed.
 const GROUND_PX_PER_S = 180;
 const MIN_POINT_GAP_PX = 0.75;
 const CAMERA_MOVE_MS = 1100;

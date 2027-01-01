@@ -6,13 +6,33 @@ import { buildTimeline, momentAt, photoMoments } from '../utils/replay';
 import { hasPoster, isVideo, thumbUrl } from '../utils/media';
 import './ReplayBar.css';
 
-const RATES = [1, 2, 4];
+const RATES = [0.5, 1, 2, 4];
+const RATE_KEY = 'replayRate';
+// 1× plays the timeline at half speed, so a replay takes one to two minutes.
+const BASE_PACE = 0.5;
 const PHOTO_MS = 2500;
 // A hidden tab stops drawing; carry on from where it was instead of jumping ahead.
 const MAX_FRAME_MS = 500;
 const CHART_POINTS = 300;
 const CHART_HEIGHT = 40;
 const FLAT_ELEVATION_M = 8;
+
+function readRate() {
+  try {
+    const saved = Number(localStorage.getItem(RATE_KEY));
+    return RATES.includes(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function saveRate(rate) {
+  try {
+    localStorage.setItem(RATE_KEY, String(rate));
+  } catch {
+    // Private windows can refuse storage; the choice just won't persist.
+  }
+}
 
 const hasThumb = (photo) => !isVideo(photo) || hasPoster(photo);
 
@@ -53,7 +73,8 @@ export default function ReplayBar({
   const { convertDistance, convertElevation, convertSpeed, distanceUnit, elevationUnit, speedUnit } = useUnits();
   const [playing, setPlaying] = useState(!reduceMotion);
   const [ended, setEnded] = useState(false);
-  const [rate, setRate] = useState(1);
+  const [rate, setRate] = useState(readRate);
+  const pace = rate * BASE_PACE;
   const [chosenChart, setChosenChart] = useState(null);
   const [moment, setMoment] = useState(null);
 
@@ -87,7 +108,7 @@ export default function ReplayBar({
     const sample = timeline.at(elapsed);
     positionRef.current = { timeline, elapsed, timeMs: sample.timeMs };
 
-    const nextMoment = momentAt(moments, elapsed, PHOTO_MS * rate);
+    const nextMoment = momentAt(moments, elapsed, PHOTO_MS * pace);
     setMoment(nextMoment);
     setEnded(elapsed >= timeline.duration);
     replayRef.current?.show({ timeline, sample, moment: nextMoment, following, snap });
@@ -113,7 +134,7 @@ export default function ReplayBar({
   const redraw = useEffectEvent(() => moveTo(currentElapsed(), !playing));
   const advance = useEffectEvent((ms) => {
     if (scrubbingRef.current) return;
-    if (moveTo(currentElapsed() + ms * rate, false) >= timeline.duration) setPlaying(false);
+    if (moveTo(currentElapsed() + ms * pace, false) >= timeline.duration) setPlaying(false);
   });
 
   const aimCamera = useEffectEvent(() => {
@@ -212,7 +233,7 @@ export default function ReplayBar({
         )}
         <div className="replay-rates" role="group" aria-label="Playback speed">
           {RATES.map((value) => (
-            <button key={value} type="button" className="replay-tool" aria-pressed={rate === value} onClick={() => setRate(value)}>
+            <button key={value} type="button" className="replay-tool" aria-pressed={rate === value} onClick={() => { setRate(value); saveRate(value); }}>
               {value}×
             </button>
           ))}

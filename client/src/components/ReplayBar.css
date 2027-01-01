@@ -255,6 +255,7 @@
   .replay-stats { gap: 10px; }
   .replay-tools { justify-content: space-between; }
   .replay-tool { height: 34px; min-width: 40px; }
+  .replay-rates .replay-tool { min-width: 32px; padding: 0 4px; }
   .journey-stage.is-replaying .ol-attribution { bottom: 184px; }
   /* The open list would cover the bar; it comes back when the replay closes. */
   .full-screen-container:has(.journey-stage.is-replaying) .route-list-container.floating { display: none; }
