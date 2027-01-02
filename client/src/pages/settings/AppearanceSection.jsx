@@ -11,7 +11,9 @@ const THEMES = [
 ];
 
 export default function AppearanceSection() {
-  const { theme, toggleTheme, coloredMap, setColoredMap } = useTheme();
+  const {
+    theme, toggleTheme, coloredMap, setColoredMap, showJourneyMedia, setShowJourneyMedia,
+  } = useTheme();
   const { isMetric, setUnitPreference } = useUnits();
   const [unitSaving, setUnitSaving] = useState(false);
   const [unitError, setUnitError] = useState('');
@@ -71,6 +73,15 @@ export default function AppearanceSection() {
             : `Maps are plain ${theme === 'dark' ? 'black' : 'white'}, without color.`}
           checked={coloredMap}
           onChange={(e) => setColoredMap(e.target.checked)}
+        />
+        <ToggleRow
+          id="journey-media-toggle"
+          title="Show user media on journey timeline"
+          detail={showJourneyMedia
+            ? 'Photos and videos are pinned to each journey’s map, with a scrolling row of them below.'
+            : 'Photos and videos appear only in a journey’s details, below the map.'}
+          checked={showJourneyMedia}
+          onChange={(e) => setShowJourneyMedia(e.target.checked)}
         />
       </SettingsCard>
 

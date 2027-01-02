@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useCallback, useState } from 'react';
 import 'ol/ol.css';
 import Map from 'ol/Map';
 import View from 'ol/View';
@@ -22,7 +22,9 @@ import { useTheme } from '../context/ThemeContext';
 import { useUnits } from '../context/UnitsContext';
 import { useToast } from '../context/ToastContext';
 import { createBasemapLayer, isBasemapLayer } from '../utils/basemap';
-import { formatTime, calculateAcceleration } from '../utils/formatters';
+import { formatClock, formatTime, calculateAcceleration } from '../utils/formatters';
+import { describeMedia } from '../utils/media';
+import { createPhotoPins, isPhotoCluster, PIN_SIZE, zoomToSplitPhotos } from '../utils/photoPins';
 import { douglasPeucker, getToleranceForZoom, shouldShowHover } from '../utils/simplify';
 import { speedToColor } from '../utils/speedColors';
 import { createBuildingProbe } from '../utils/buildingProbe';
@@ -41,6 +43,11 @@ const SIMPLIFICATION_THRESHOLD = 5000;
 const MEASURE_SNAP_PX = 22;
 const MEASURE_SNAP_TOUCH_PX = 36;
 const MEASURE_MODE_KEY = 'measureMode';
+
+const TOOLTIP_OFFSET = [0, -16];
+const PIN_TOOLTIP_OFFSET = [PIN_SIZE / 2 + 12, -18];
+const PHOTO_FOCUS_ZOOM = 15;
+const NO_PHOTOS = [];
 
 function readMeasureMode() {
   try {
@@ -97,19 +104,24 @@ function viewPadding(mapEl) {
   const stageEl = mapEl?.closest('.journey-stage');
   const topOverlayEl = stageEl?.querySelector('.journey-top-content');
   const fadeEl = stageEl?.querySelector('.journey-hero-fade');
-  const replayBarEl = stageEl?.querySelector('.replay-bar');
+  const barEl = stageEl?.querySelector('.replay-bar, .journey-filmstrip');
   const sidebarEl = document.querySelector('.route-list-container.floating:not(.collapsed)');
   const mapRect = mapEl?.getBoundingClientRect();
 
   const top = topOverlayEl ? Math.ceil(topOverlayEl.getBoundingClientRect().height) + 24 : 50;
   // The upper part of the fade into the details is still mostly see-through
   let bottom = fadeEl ? Math.ceil(fadeEl.getBoundingClientRect().height * 0.6) + 40 : 90;
-  if (replayBarEl) bottom = Math.max(bottom, Math.ceil(replayBarEl.getBoundingClientRect().height) + 48);
+  if (barEl && mapRect) bottom = Math.max(bottom, Math.ceil(mapRect.bottom - barEl.getBoundingClientRect().top) + 24);
   const left = (sidebarEl && mapRect)
     ? Math.max(50, Math.ceil(sidebarEl.getBoundingClientRect().right - mapRect.left) + 20)
     : 50;
   // On a phone the open list covers nearly the whole map
   return [top, 50, bottom, mapRect && left > mapRect.width * 0.7 ? 50 : left];
+}
+
+function buildPhotoTooltip(photos) {
+  const text = photos.length > 1 ? describeMedia(photos) : formatClock(photos[0].takenAt);
+  return text && `<div style="font-weight:600;">${text}</div>`;
 }
 
 function buildTooltipContent(route, i, units) {
@@ -146,6 +158,12 @@ export default function RouteMap({
   replayActive = false,
   onReplayClose,
   onViewPhoto,
+  // Viewable photos and videos to pin, in the order they were taken.
+  photos = NO_PHOTOS,
+  highlightedPhotoId = null,
+  onHighlightPhoto,
+  // { id } to bring one photo into view; a new object each time it's asked for.
+  photoFocus = null,
   // Off for visitors without an account: building names and soundings need one.
   allowLookups = true,
 }) {
@@ -202,6 +220,8 @@ export default function RouteMap({
   const hoverSourceRef = useRef(null);
   const markerSourceRef = useRef(null);
   const tooltipOverlayRef = useRef(null);
+  const photoPinsRef = useRef(null);
+  const hoveredPhotoIdRef = useRef(null);
   const routeRef = useRef(null);
   const debounceRef = useRef(null);
   const onViewportChangeRef = useRef(onViewportChange);
@@ -417,6 +437,25 @@ export default function RouteMap({
     fadeAnimationRef.current = requestAnimationFrame(tick);
   }, [heatmapEnabled, renderRouteLayers, cancelFade]);
 
+  const hoverPhoto = useEffectEvent((id) => {
+    if (id === hoveredPhotoIdRef.current) return;
+    hoveredPhotoIdRef.current = id;
+    mapInstanceRef.current.getTargetElement().style.cursor = id ? 'pointer' : '';
+    onHighlightPhoto?.(id);
+  });
+
+  const openPhotoCluster = useEffectEvent((members) => {
+    hoverPhoto(null);
+    tooltipRef.current.style.display = 'none';
+    const padding = viewPadding(mapRef.current);
+    const duration = reduceMotion ? 0 : 300;
+    if (zoomToSplitPhotos(mapInstanceRef.current.getView(), members, { padding, duration })) return;
+    const ids = new Set(members.map((member) => member.get('photo').id));
+    // The viewer sits outside the map, so a fullscreen map would hide it.
+    if (document.fullscreenElement) document.exitFullscreen();
+    onViewPhoto?.(photos.find((photo) => ids.has(photo.id)).id);
+  });
+
   useEffect(() => {
     if (mapInstanceRef.current) return;
 
@@ -466,11 +505,14 @@ export default function RouteMap({
 
     const tooltipOverlay = new Overlay({
       element: tooltipRef.current,
-      offset: [0, -16],
+      offset: TOOLTIP_OFFSET,
       positioning: 'bottom-center',
       stopEvent: false,
     });
     tooltipOverlayRef.current = tooltipOverlay;
+
+    const photoPins = createPhotoPins();
+    photoPinsRef.current = photoPins;
 
     const buildingProbe = createBuildingProbe(buildingPopupRef.current);
     buildingProbeRef.current = buildingProbe;
@@ -485,7 +527,7 @@ export default function RouteMap({
       target: mapRef.current,
       // The building outline goes directly above the basemap so it can never
       // cover the route line the user came here to look at.
-      layers: [tileLayer, buildingProbe.layer, routeLayer, routeFadeLayer, hoverLayer, markerLayer, measure.layer],
+      layers: [tileLayer, buildingProbe.layer, routeLayer, routeFadeLayer, hoverLayer, markerLayer, ...photoPins.layers, measure.layer],
       view: new View({ center: fromLonLat([-98.5795, 39.8283]), zoom: 4 }),
       controls: defaultControls().extend([new FullScreen()]),
       interactions: defaultInteractions({ mouseWheelZoom: false }).extend([
@@ -529,7 +571,15 @@ export default function RouteMap({
       }
       let foundContent = null;
       let foundCoord = null;
+      let foundPhotoId = null;
       map.forEachFeatureAtPixel(evt.pixel, (feature) => {
+        if (isPhotoCluster(feature)) {
+          const pinned = feature.get('features').map((member) => member.get('photo'));
+          foundPhotoId = pinned[0].id;
+          foundContent = buildPhotoTooltip(pinned);
+          foundCoord = feature.getGeometry().getCoordinates();
+          return true;
+        }
         const html = feature.get('tooltipHtml');
         if (html) {
           foundContent = html;
@@ -552,7 +602,9 @@ export default function RouteMap({
         layerFilter: (layer) => !isBasemapLayer(layer),
       });
 
+      hoverPhoto(foundPhotoId);
       if (foundContent) {
+        tooltipOverlay.setOffset(foundPhotoId ? PIN_TOOLTIP_OFFSET : TOOLTIP_OFFSET);
         tooltipEl.innerHTML = foundContent;
         tooltipEl.style.display = 'block';
         tooltipOverlay.setPosition(foundCoord || evt.coordinate);
@@ -565,9 +617,14 @@ export default function RouteMap({
     // their clicks. 'singleclick', not 'click', so double-click zoom does not
     // also fire a geocoder lookup.
     const onSingleClick = (evt) => {
-      if (!allowLookups || measureActiveRef.current || replayActiveRef.current) return;
+      if (measureActiveRef.current || replayActiveRef.current) return;
       let hitOwnFeature = false;
+      let hitPhotos = null;
       map.forEachFeatureAtPixel(evt.pixel, (feature) => {
+        if (isPhotoCluster(feature)) {
+          hitPhotos = feature.get('features');
+          return true;
+        }
         if (feature.get('tooltipHtml') || typeof feature.get('hoverIdx') === 'number') {
           hitOwnFeature = true;
           return true;
@@ -580,10 +637,9 @@ export default function RouteMap({
         layerFilter: (layer) => layer !== buildingProbe.layer && !isBasemapLayer(layer),
       });
 
-      if (hitOwnFeature) {
-        buildingProbe.clear();
-        return;
-      }
+      if (hitOwnFeature || hitPhotos) buildingProbe.clear();
+      if (hitPhotos) openPhotoCluster(hitPhotos);
+      if (hitOwnFeature || hitPhotos || !allowLookups) return;
       buildingProbe.probe(evt.coordinate);
     };
     map.on('singleclick', onSingleClick);
@@ -603,7 +659,10 @@ export default function RouteMap({
     map.on('click', onMeasureClick);
 
     const viewportEl = map.getViewport();
-    const onViewportLeave = () => measure.clearHover();
+    const onViewportLeave = () => {
+      measure.clearHover();
+      if (!measureActiveRef.current) hoverPhoto(null);
+    };
     viewportEl.addEventListener('mouseleave', onViewportLeave);
 
     // A plain upward wheel with the page already at the top can't scroll
@@ -658,6 +717,7 @@ export default function RouteMap({
       clearTimeout(measureMissTimerRef.current);
       buildingProbe.destroy();
       buildingProbeRef.current = null;
+      photoPinsRef.current = null;
       measurePointsStashRef.current = measure.getPoints();
       measure.destroy();
       measureRef.current = null;
@@ -715,6 +775,33 @@ export default function RouteMap({
       renderRouteLayers(routeRef.current);
     };
   }, [replayActive, renderRouteLayers]);
+
+  useEffect(() => {
+    photoPinsRef.current.setPhotos(photos);
+  }, [photos, theme]);
+
+  useEffect(() => {
+    photoPinsRef.current.setVisible(!measureActive && !replayActive);
+  }, [measureActive, replayActive, theme]);
+
+  useEffect(() => {
+    // The pin under the pointer already stands out; the highlight is for one picked elsewhere.
+    const fromMap = highlightedPhotoId === hoveredPhotoIdRef.current;
+    photoPinsRef.current.highlight(fromMap ? null : photos.find((photo) => photo.id === highlightedPhotoId));
+  }, [highlightedPhotoId, photos, theme]);
+
+  const showFocusedPhoto = useEffectEvent(() => {
+    const photo = photos.find(({ id }) => id === photoFocus?.id);
+    if (!photo?.location) return;
+    mapRef.current.closest('.journey-stage')?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    const view = mapInstanceRef.current.getView();
+    view.fit(boundingExtent([fromLonLat([photo.location.lon, photo.location.lat])]), {
+      padding: viewPadding(mapRef.current),
+      maxZoom: Math.max(view.getZoom(), PHOTO_FOCUS_ZOOM),
+      duration: reduceMotion ? 0 : 500,
+    });
+  });
+  useEffect(() => { showFocusedPhoto(); }, [photoFocus]);
 
   useEffect(() => {
     if (!replayActive || !replay3d) return undefined;

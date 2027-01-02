@@ -122,26 +122,39 @@ export function canReplay(route) {
   return Array.isArray(route?.coordinates) && route.coordinates.length > 1;
 }
 
-export function buildTimeline(route) {
+// What was recorded along the track, read at a spot: a segment and how far along it.
+export function buildReadings(route) {
   const track = buildTrack(route);
   const { n, xs, ys, cum } = track;
   const { times, hasClock } = pointTimes(route, n);
-  const { elapsed, duration } = replayClock(track, times);
   const elevation = finiteSeries(route.profileElevM, n);
   const speed = finiteSeries(route.profileSpeedMph, n);
-
-  const at = (ms) => {
-    const { i, f } = locate(elapsed, ms);
-    return {
-      elapsed: ms,
-      index: i,
+  return {
+    track,
+    times,
+    hasClock,
+    hasElevation: Boolean(elevation),
+    hasSpeed: Boolean(speed),
+    startMs: times[0],
+    endMs: times[n - 1],
+    read: ({ i, f }) => ({
       x: lerp(xs[i], xs[i + 1], f),
       y: lerp(ys[i], ys[i + 1], f),
       timeMs: lerp(times[i], times[i + 1], f),
       miles: lerp(cum[i], cum[i + 1], f) - cum[0],
       elevationM: readSeries(elevation, i, f),
       speedMph: readSeries(speed, i, f),
-    };
+    }),
+  };
+}
+
+export function buildTimeline(route) {
+  const { read, times, ...readings } = buildReadings(route);
+  const { elapsed, duration } = replayClock(readings.track, times);
+
+  const at = (ms) => {
+    const spot = locate(elapsed, ms);
+    return { elapsed: ms, index: spot.i, ...read(spot) };
   };
 
   const elapsedAt = (timeMs) => {
@@ -149,18 +162,7 @@ export function buildTimeline(route) {
     return lerp(elapsed[i], elapsed[i + 1], f);
   };
 
-  return {
-    track,
-    duration,
-    hasClock,
-    hasElevation: Boolean(elevation),
-    hasSpeed: Boolean(speed),
-    startMs: times[0],
-    endMs: times[n - 1],
-    elapsed,
-    at,
-    elapsedAt,
-  };
+  return { ...readings, times, duration, elapsed, at, elapsedAt };
 }
 
 // Skips points closer than `gap` to the last one kept, so long tracks stay cheap to draw.
@@ -238,20 +240,46 @@ export function buildHeadings(timeline) {
   };
 }
 
-function photoElapsed(photo, timeline) {
+// Where on the track a photo belongs: by its time, or failing that by its position.
+function photoSpot(photo, { track, times, hasClock, startMs, endMs }) {
   const taken = Date.parse(photo.takenAt);
-  if (timeline.hasClock && taken >= timeline.startMs - PHOTO_GRACE_MS && taken <= timeline.endMs + PHOTO_GRACE_MS) {
-    return timeline.elapsedAt(taken);
+  if (hasClock && taken >= startMs - PHOTO_GRACE_MS && taken <= endMs + PHOTO_GRACE_MS) {
+    return { ...locate(times, taken), takenMs: taken };
   }
   if (photo.location?.lat == null || photo.location?.lon == null) return null;
   const [x, y] = fromLonLat([photo.location.lon, photo.location.lat]);
   let nearest = -1;
   let best = PHOTO_MAX_DISTANCE_M;
-  for (let i = 0; i < timeline.track.n; i++) {
-    const meters = metersBetween(timeline.track, i, x, y);
+  for (let i = 0; i < track.n; i++) {
+    const meters = metersBetween(track, i, x, y);
     if (meters < best) { best = meters; nearest = i; }
   }
-  return nearest < 0 ? null : timeline.elapsed[nearest];
+  if (nearest < 0) return null;
+  const i = Math.min(nearest, track.n - 2);
+  return { i, f: nearest - i, takenMs: null };
+}
+
+// How the journey was going when a photo was taken, or null if it can't be tied to the track.
+export function photoReading(photo, readings) {
+  const spot = photoSpot(photo, readings);
+  if (!spot) return null;
+  const { miles, elevationM, speedMph } = readings.read(spot);
+  const { takenMs } = spot;
+  const timed = takenMs != null;
+  const during = timed && takenMs >= readings.startMs && takenMs <= readings.endMs;
+  return {
+    miles,
+    elevationM,
+    // Placed by position alone, or taken before or after: the speed there says nothing about the photo.
+    speedMph: during ? speedMph : null,
+    sinceStartMs: timed ? takenMs - readings.startMs : null,
+    when: !timed ? null : during ? 'during' : takenMs < readings.startMs ? 'before' : 'after',
+  };
+}
+
+function photoElapsed(photo, timeline) {
+  const spot = photoSpot(photo, timeline);
+  return spot && lerp(timeline.elapsed[spot.i], timeline.elapsed[spot.i + 1], spot.f);
 }
 
 // Photos taken close together share one moment.

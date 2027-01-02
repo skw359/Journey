@@ -8,6 +8,8 @@ import FilterBar from '../components/FilterBar';
 import JourneyCard from '../components/JourneyCard';
 import RouteMap from '../components/RouteMap';
 import PhotoViewer from '../components/PhotoViewer';
+import MediaStrip from '../components/MediaStrip';
+import MomentDetails from '../components/MomentDetails';
 import Modal from '../components/Modal';
 import FirstRunOnboarding from '../components/FirstRunOnboarding';
 import JourneyTopOverlay from '../components/JourneyTopOverlay';
@@ -20,9 +22,10 @@ import DateSearchChip from '../components/DateSearchChip';
 import { fetchRoutes, fetchRouteDetail, fetchRouteMedia, deleteRoute, updateTravelMode as apiUpdateTravelMode, uploadPhotos as apiUploadPhotos, deletePhoto as apiDeletePhoto, deleteDataPoint, combineJourneys, undoCombine } from '../api/journeys';
 import { createLruCache, ROUTE_CACHE_LIMITS } from '../utils/lruCache';
 import { formatTime } from '../utils/formatters';
-import { isVideo, isViewable, previewFilename, coverFilename, describeFiles, describeMedia } from '../utils/media';
+import { inTripOrder, isVideo, isViewable, previewFilename, coverFilename, describeFiles, describeMedia } from '../utils/media';
 import { parseDateQuery, matchesSearch } from '../utils/dateSearch';
 import { useToast } from '../context/ToastContext';
+import { useTheme } from '../context/ThemeContext';
 import { useUnits } from '../context/UnitsContext';
 import useGeoLabel from '../hooks/useGeoLabel';
 import './Dashboard.css';
@@ -48,6 +51,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const toast = useToast();
   const navigate = useNavigate();
   const { convertSpeed, speedUnit } = useUnits();
+  const { showJourneyMedia } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const [allRoutes, setAllRoutes] = useState([]);
   const [currentRoute, setCurrentRoute] = useState(null);
@@ -62,6 +66,9 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   // Tracked by id: the viewable list shifts when a video finishes processing.
   const [viewerMediaId, setViewerMediaId] = useState(null);
+  // The photo picked out in both the filmstrip and the map.
+  const [highlightedPhotoId, setHighlightedPhotoId] = useState(null);
+  const [photoFocus, setPhotoFocus] = useState(null);
 
   const [uploading, setUploading] = useState(false);
   const [uploadLabel, setUploadLabel] = useState('');
@@ -182,11 +189,11 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
     loadFullDetail(currentRouteIdRef.current);
   }, [loadFullDetail]);
 
-  // Measuring and replaying run along the recorded track, so they need every point:
-  // the 100-point preview takes shortcuts the journey never took.
+  // Measuring, replaying and a photo's speed and distance come from the recorded track, so they
+  // need every point: the 100-point preview takes shortcuts the journey never took.
   useEffect(() => {
-    if ((measureActive || replayActive) && currentRouteId) loadFullDetail(currentRouteId);
-  }, [measureActive, replayActive, currentRouteId, loadFullDetail]);
+    if ((measureActive || replayActive || photoViewerOpen) && currentRouteId) loadFullDetail(currentRouteId);
+  }, [measureActive, replayActive, photoViewerOpen, currentRouteId, loadFullDetail]);
 
   // The first load, once. It may open the journey named in the URL, then clears that parameter.
   const loadInitialRoutes = useEffectEvent(async () => {
@@ -399,13 +406,23 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
     return () => clearInterval(timer);
   }, [currentRouteId, processingIds, pollMs, applyRouteMedia, toast]);
 
-  const viewableMedia = (currentRoute?.photos || []).filter(isViewable);
+  const routePhotos = currentRoute?.photos;
+  const orderedMedia = useMemo(() => inTripOrder(routePhotos), [routePhotos]);
+  const viewableMedia = useMemo(() => orderedMedia.filter(isViewable), [orderedMedia]);
   const viewerIndex = viewableMedia.findIndex(p => p.id === viewerMediaId);
   const deletePreview = previewFilename(photoToDelete);
 
   const handleViewPhoto = (id) => {
     setViewerMediaId(id);
     setPhotoViewerOpen(true);
+  };
+
+  const handleShowOnMap = (id) => {
+    setPhotoViewerOpen(false);
+    setMeasureActive(false);
+    setReplayRouteId(null);
+    setHighlightedPhotoId(id);
+    setPhotoFocus({ id });
   };
 
   const handleDeletePhoto = async () => {
@@ -707,7 +724,24 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
                     replayActive={replayActive}
                     onReplayClose={() => setReplayRouteId(null)}
                     onViewPhoto={handleViewPhoto}
+                    photos={showJourneyMedia ? viewableMedia : undefined}
+                    highlightedPhotoId={highlightedPhotoId}
+                    onHighlightPhoto={setHighlightedPhotoId}
+                    photoFocus={photoFocus}
                   />
+
+                  {showJourneyMedia && viewableMedia.length > 0 && !measureActive && !replayActive && (
+                    <MediaStrip
+                      key={currentRoute.id}
+                      className="journey-filmstrip"
+                      label="Photos and videos from this journey"
+                      items={viewableMedia}
+                      activeId={highlightedPhotoId}
+                      onSelect={handleViewPhoto}
+                      onHover={setHighlightedPhotoId}
+                      markUnplaced
+                    />
+                  )}
 
                   <JourneyTopOverlay
                     route={currentRoute}
@@ -738,6 +772,7 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
             >
               <JourneyDetails
                 route={currentRoute}
+                photos={orderedMedia}
                 onPointClick={handlePointClick}
                 uploading={uploading}
                 uploadLabel={uploadLabel}
@@ -760,6 +795,9 @@ export default function Dashboard({ sidebarCollapsed = false, searchValue = '' }
         open={photoViewerOpen}
         onClose={() => setPhotoViewerOpen(false)}
         onNavigate={(index) => setViewerMediaId(viewableMedia[index]?.id ?? null)}
+        renderDetails={(item) => (
+          <MomentDetails route={currentRoute} item={item} onShowOnMap={showJourneyMedia ? handleShowOnMap : undefined} />
+        )}
       />
 
       <Modal open={deleteModalOpen} onClose={() => setDeleteModalOpen(false)}>

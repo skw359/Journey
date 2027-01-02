@@ -94,6 +94,7 @@ Key features:
 - lists routes with search + travel-mode filter
 - optimistic updates for rename, delete, travel-mode changes
 - detail pane with map, stats, charts, and photos
+- photo pins on the map (`utils/photoPins.js`, shared with Atlas) linked to the filmstrip below; both hide while measuring or replaying, and Settings → Appearance turns them off (`localStorage` key `showJourneyMedia`, on by default)
 - route point deletion with server-side stat recalculation
 - large-route UX warning for very large datasets
 
@@ -188,6 +189,8 @@ Key features:
 - `StatsGrid`: primary route metrics
 - `ElevationChart`, `SpeedChart`, `AccelerationChart`: telemetry visualizations
 - `PhotoGallery` + `PhotoViewer`: media upload/view/delete flow
+- `MediaStrip`: a scrolling row of thumbnails in the order they were taken, used along the bottom of the journey map and in `PhotoViewer`
+- `MomentDetails` + `RouteMiniMap`: the viewer's side panel on the Dashboard, with the time, distance, speed and elevation when a photo was taken
 - `JourneyCard`: compact route list card
 - `CitiesPassed`: the city count on a journey card and the panel listing the cities in travel order
 - `FilterBar`: travel-mode filtering controls

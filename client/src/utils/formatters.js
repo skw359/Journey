@@ -5,6 +5,11 @@ export function formatTime(timestamp, startTime) {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
+export function formatClock(iso) {
+  const date = new Date(iso ?? NaN);
+  return isNaN(date) ? '' : date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
 export function formatCompactDurationMs(ms) {
   let s = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(s / 86400); s %= 86400;

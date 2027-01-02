@@ -8,6 +8,7 @@ const THEME_TRANSITION_DURATION_MS = 250;
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
   const [coloredMap, setColoredMapState] = useState(() => localStorage.getItem('coloredMap') !== 'false');
+  const [showJourneyMedia, setShowJourneyMediaState] = useState(() => localStorage.getItem('showJourneyMedia') !== 'false');
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
@@ -48,12 +49,19 @@ export function ThemeProvider({ children }) {
     setColoredMapState(value);
   }, []);
 
+  const setShowJourneyMedia = useCallback((value) => {
+    localStorage.setItem('showJourneyMedia', String(value));
+    setShowJourneyMediaState(value);
+  }, []);
+
   const chartColors = getChartColors(theme);
   // What the maps' basemaps draw with.
   const mapTheme = basemapThemeKey(theme, coloredMap);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, chartColors, coloredMap, setColoredMap, mapTheme }}>
+    <ThemeContext.Provider value={{
+      theme, toggleTheme, chartColors, coloredMap, setColoredMap, mapTheme, showJourneyMedia, setShowJourneyMedia,
+    }}>
       {children}
     </ThemeContext.Provider>
   );

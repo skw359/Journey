@@ -31,9 +31,23 @@ export function previewFilename(item) {
 
 // Items on a shared page carry their own `urls`.
 export const thumbUrl = (item) => (item.urls ? item.urls.thumb : `/photos/thumb/${previewFilename(item)}`);
+// 160px copies for map pins and strips; null when there's no image to show.
+export function smallThumbUrl(item) {
+  if (item.urls) return !isVideo(item) || item.hasPoster ? item.urls.thumb : null;
+  const preview = previewFilename(item);
+  return preview && `/photos/thumb-160/${preview}`;
+}
 export const imageUrl = (item) => (item.urls ? item.urls.image : `/photos/${previewFilename(item)}`);
 export const videoUrl = (item) => (item.urls ? item.urls.video : `/photos/${item.filename}`);
 export const hasPoster = (item) => Boolean(item.urls ? item.hasPoster : item.posterFilename);
+
+// The order they were taken in, then those that can't be put on the map.
+export function inTripOrder(items) {
+  const time = (item) => Date.parse(item.takenAt) || Infinity;
+  return [...(items || [])].sort((a, b) => (
+    Boolean(b.location) - Boolean(a.location) || (time(a) === time(b) ? 0 : time(a) - time(b))
+  ));
+}
 
 // Matches the server's journey cover: the first item (upload order) that has a preview image.
 export function coverFilename(items) {

@@ -24,7 +24,7 @@ import { useUnits } from '../context/UnitsContext';
 import { createBasemapLayer, applyBasemapTheme } from '../utils/basemap';
 import { fetchAllTimeMapData, fetchHeatmapGrid, fetchPhotoMap } from '../api/journeys';
 import PhotoViewer from '../components/PhotoViewer';
-import { createPhotoPinStyle, isPhotoCluster, PIN_SIZE } from '../utils/photoPins';
+import { createPhotoFeature, createPhotoPinStyle, isPhotoCluster, PHOTO_CLUSTER_PX, PIN_SIZE, zoomToSplitPhotos } from '../utils/photoPins';
 import { computeFilteredStats } from '../utils/travelStats';
 import { createBuildingProbe } from '../utils/buildingProbe';
 import { createRouteLinesLayer } from '../utils/routeLinesLayer';
@@ -55,8 +55,6 @@ const MARKER_STROKE = 1;
 const CLUSTER_STROKE = 2;
 const CLUSTER_MAX_RADIUS = 20;
 const clusterRadius = (size) => Math.min(CLUSTER_MAX_RADIUS, 12 + Math.log(size) * 3);
-const PHOTO_CLUSTER_PX = 56;
-const PHOTO_MAX_ZOOM = 19;
 
 function photoTime(photo) {
   return new Date(photo.takenAt || photo.routeStart).getTime();
@@ -558,20 +556,9 @@ export default function Atlas({ sidebarCollapsed = false }) {
 
     // Zooms in on a photo cluster, or opens the viewer once zooming can't separate it.
     const showPhotoCluster = (members) => {
-      const view = map.getView();
-      const coords = members.map((f) => f.getGeometry().getCoordinates());
-      const extent = boundingExtent(coords);
-      const spreadPx = Math.max(extent[2] - extent[0], extent[3] - extent[1]) / view.getResolution();
-      const zoom = view.getZoom();
-      if (members.length === 1 || spreadPx * 2 ** (PHOTO_MAX_ZOOM - zoom) < PHOTO_CLUSTER_PX) {
-        openPhotos(members.map((f) => f.get('photo')).sort((a, b) => photoTime(a) - photoTime(b)));
-        return;
-      }
-      view.fit(extent, {
-        padding: fitPadding(sidebarRef.current, mapRef.current, 80),
-        duration: 300,
-        maxZoom: Math.min(PHOTO_MAX_ZOOM, Math.max(zoom + 2, 15)),
-      });
+      const padding = fitPadding(sidebarRef.current, mapRef.current, 80);
+      if (zoomToSplitPhotos(map.getView(), members, { padding })) return;
+      openPhotos(members.map((f) => f.get('photo')).sort((a, b) => photoTime(a) - photoTime(b)));
     };
 
     // The pointer event of the last click a cluster or route consumed.
@@ -748,11 +735,7 @@ export default function Atlas({ sidebarCollapsed = false }) {
     if (!source || !clusterSource) return;
     clusterSource.setSource(null);
     source.clear();
-    source.addFeatures(photos.map((photo) => {
-      const f = new Feature({ geometry: new Point(fromLonLat([photo.location.lon, photo.location.lat])) });
-      f.set('photo', photo);
-      return f;
-    }));
+    source.addFeatures(photos.map(createPhotoFeature));
     clusterSource.setSource(source);
   };
 

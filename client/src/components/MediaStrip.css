@@ -1,0 +1,136 @@
+.media-strip {
+  --strip-item: 58px;
+  position: relative;
+  min-width: 0;
+}
+.media-strip-list {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.media-strip-list::-webkit-scrollbar { display: none; }
+.media-strip.more-left .media-strip-list { mask-image: linear-gradient(to right, transparent, #000 48px); }
+.media-strip.more-right .media-strip-list { mask-image: linear-gradient(to left, transparent, #000 48px); }
+.media-strip.more-left.more-right .media-strip-list {
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+.media-strip-item {
+  position: relative;
+  flex: 0 0 var(--strip-item);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--strip-item);
+  height: var(--strip-item);
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: #2a2f36;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: var(--font-family-sans);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+.media-strip-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.media-strip-item.active { box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--accent-primary); }
+.media-strip-item:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.media-strip-time {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 10px 0 3px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.media-strip-video {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  padding: 3px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.media-strip-divider {
+  flex: none;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: var(--strip-item);
+  white-space: nowrap;
+}
+
+.media-strip-more {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  padding: 6px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.85);
+  color: #fff;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.media-strip-more:hover { background: #333; }
+.media-strip-more.left { left: 2px; }
+.media-strip-more.right { right: 2px; }
+@media (hover: none) {
+  .media-strip-more { display: none; }
+}
+
+/* On the journey map, above the Details button. */
+.journey-filmstrip {
+  position: absolute;
+  left: calc(var(--stage-left-inset) + (100% - var(--stage-left-inset)) / 2);
+  bottom: 60px;
+  z-index: 3;
+  max-width: min(900px, calc(100% - var(--stage-left-inset) - 32px));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 13px;
+  background: rgba(15, 15, 15, 0.7);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+}
+[data-theme="light"] .journey-filmstrip {
+  border-color: rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+[data-theme="light"] .journey-filmstrip .media-strip-item.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent-primary); }
+[data-theme="light"] .journey-filmstrip .media-strip-divider {
+  border-color: rgba(0, 0, 0, 0.15);
+  color: var(--text-secondary);
+}
+
+/* Too narrow for both side by side: the weather badge goes above the strip, clear of the map credits. */
+@media (max-width: 1720px) {
+  .journey-hero:has(.journey-filmstrip) .map-container.fullscreen .weather-badge.weather-overlay {
+    right: 48px;
+    bottom: 140px;
+  }
+}

@@ -8,6 +8,7 @@ import './JourneyDetails.css';
 /** Everything below the map: the stats, every graph, then photos. */
 export default function JourneyDetails({
   route,
+  photos = route?.photos,
   onPointClick,
   uploading,
   uploadLabel,
@@ -35,7 +36,7 @@ export default function JourneyDetails({
 
       {showPhotos && (
         <PhotoGallery
-          photos={route.photos}
+          photos={photos}
           uploading={uploading}
           uploadLabel={uploadLabel}
           uploadProgress={uploadProgress}

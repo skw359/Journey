@@ -1,0 +1,65 @@
+.moment-details {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #fff;
+}
+.moment-time {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.moment-date { margin-top: 4px; color: rgba(255, 255, 255, 0.75); font-size: 0.88rem; }
+.moment-when { margin-top: 10px; color: #02d87f; font-size: 0.88rem; font-weight: 600; }
+
+.moment-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.moment-stats > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.moment-stats dt { color: rgba(255, 255, 255, 0.65); font-size: 0.85rem; }
+.moment-stats dd { margin: 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.moment-stats dd span { color: rgba(255, 255, 255, 0.65); font-size: 0.78rem; font-weight: 500; }
+
+.moment-place { display: flex; flex-direction: column; gap: 10px; }
+.route-mini-map {
+  height: 170px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1a1d21;
+}
+.moment-show {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-family: var(--font-family-sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.moment-show:hover { background: rgba(255, 255, 255, 0.2); }
+.moment-note { margin: 0; color: rgba(255, 255, 255, 0.6); font-size: 0.78rem; line-height: 1.45; }
+
+@media (max-width: 860px) {
+  .moment-details { gap: 10px; }
+  .moment-details > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .moment-time { font-size: 1.15rem; }
+  .moment-date, .moment-when { margin: 0; }
+  .moment-stats { flex-flow: row wrap; gap: 4px 18px; }
+  .moment-stats > div { gap: 6px; }
+  .moment-place .route-mini-map, .moment-place .moment-note { display: none; }
+}

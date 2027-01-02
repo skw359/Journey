@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 
 register('./resolve-ol.mjs', import.meta.url);
-const { buildHeadings, buildTimeline, canReplay, keptUpTo, momentAt, photoMoments, thinTrack } = await import('../src/utils/replay.js');
+const { buildHeadings, buildReadings, buildTimeline, canReplay, keptUpTo, momentAt, photoMoments, photoReading, thinTrack } = await import('../src/utils/replay.js');
 
 const START = Date.parse('2026-06-01T15:00:00Z');
 const MINUTE = 60_000;
@@ -241,4 +241,35 @@ test('thinning keeps both ends and spaces out the rest', () => {
   assert.equal(keptUpTo(indices, 0), 1);
   assert.equal(keptUpTo(indices, indices[3]), 4);
   assert.equal(keptUpTo(indices, 100), indices.length);
+});
+
+test('a photo reads the journey at the moment it was taken', () => {
+  const readings = buildReadings(drive(361));
+  const at = (ms, extra) => photoReading({ takenAt: new Date(START + ms).toISOString(), ...extra }, readings);
+
+  const during = at(30 * MINUTE);
+  close(during.miles, 180 * 0.069, 1e-6);
+  close(during.elevationM, 280, 1e-6);
+  assert.equal(during.speedMph, 25);
+  assert.equal(during.sinceStartMs, 30 * MINUTE);
+  assert.equal(during.when, 'during');
+
+  const before = at(-5 * MINUTE);
+  assert.deepEqual([before.when, before.miles, before.speedMph], ['before', 0, null]);
+  const after = at(65 * MINUTE);
+  assert.equal(after.when, 'after');
+  assert.equal(after.speedMph, null);
+  close(after.miles, 360 * 0.069, 1e-6);
+  assert.equal(at(24 * 60 * MINUTE), null);
+});
+
+test('a photo with only a position has a distance but no time or speed', () => {
+  const readings = buildReadings(drive(361));
+  const reading = photoReading({ location: { lat: 40.1, lon: -74 } }, readings);
+  close(reading.miles, 100 * 0.069, 1e-6);
+  assert.deepEqual([reading.speedMph, reading.sinceStartMs, reading.when], [null, null, null]);
+  const last = photoReading({ location: { lat: 40.36, lon: -74 } }, readings);
+  close(last.miles, 360 * 0.069, 1e-6);
+  assert.equal(photoReading({ location: { lat: 41, lon: -74 } }, readings), null);
+  assert.equal(photoReading({}, readings), null);
 });
