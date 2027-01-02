@@ -107,6 +107,7 @@ export default function WeatherCard() {
   return (
     <SettingsCard
       icon={CloudSun}
+      id="weather-card"
       title="Weather"
       description="Weather is looked up for the city a journey starts in, never its exact starting point."
       status={loaded ? { label: saved.enabled ? PROVIDER_NAMES[saved.provider] || 'On' : 'Off', on: saved.enabled } : null}

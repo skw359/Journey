@@ -29,6 +29,7 @@ export default function SharedLinksCard() {
   return (
     <SettingsCard
       icon={Share2}
+      id="shared-links-card"
       title="Shared links"
       description="Anyone with one of these links can see that journey. Deleting or combining a journey turns its links off."
       status={shares?.length > 0 ? { label: `${shares.length} on`, on: true } : null}

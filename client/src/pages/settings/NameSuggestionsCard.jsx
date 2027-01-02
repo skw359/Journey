@@ -60,6 +60,7 @@ export default function NameSuggestionsCard() {
   return (
     <SettingsCard
       icon={Tags}
+      id="name-suggestions-card"
       title="Name older journeys"
       description="Suggestions for journeys that still have their dated name, based on journeys you've named yourself."
       status={suggestions ? { label: total ? `${total} suggested` : 'None', on: total > 0 } : null}

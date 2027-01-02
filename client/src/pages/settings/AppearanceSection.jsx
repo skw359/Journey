@@ -33,7 +33,7 @@ export default function AppearanceSection() {
 
   return (
     <>
-      <SettingsCard icon={SunMoon} title="Theme" description="Saved in this browser.">
+      <SettingsCard icon={SunMoon} id="theme-card" title="Theme" description="Saved in this browser.">
         <div className="settings-theme-options" role="radiogroup" aria-label="Theme">
           {THEMES.map(option => (
             <button
@@ -64,7 +64,7 @@ export default function AppearanceSection() {
         </div>
       </SettingsCard>
 
-      <SettingsCard icon={Map} title="Maps" description="Saved in this browser.">
+      <SettingsCard icon={Map} id="maps-card" title="Maps" description="Saved in this browser.">
         <ToggleRow
           id="map-color-toggle"
           title="Colored map"
@@ -85,7 +85,7 @@ export default function AppearanceSection() {
         />
       </SettingsCard>
 
-      <SettingsCard icon={Ruler} title="Units" description="Saved to your account.">
+      <SettingsCard icon={Ruler} id="units-card" title="Units" description="Saved to your account.">
         <div className="settings-row">
           <div className="settings-item-copy">
             <span className="settings-item-title">Measurement system</span>

@@ -8,9 +8,9 @@ export function BtnLabel({ loading, children }) {
   );
 }
 
-export function SettingsCard({ icon: Icon, title, description, status, tone, children }) {
+export function SettingsCard({ id, icon: Icon, title, description, status, tone, children }) {
   return (
-    <section className={`settings-panel${tone ? ` is-${tone}` : ''}`}>
+    <section id={id} className={`settings-panel${tone ? ` is-${tone}` : ''}`}>
       <div className={`settings-card-header${description ? '' : ' is-compact'}`}>
         {Icon && (
           <span className="settings-card-icon" aria-hidden="true">

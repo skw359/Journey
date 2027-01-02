@@ -106,7 +106,7 @@ export default function AccountSection() {
 
   return (
     <>
-      <section className="settings-panel settings-profile-card">
+      <section id="profile-card" className="settings-panel settings-profile-card">
         <div className="settings-profile-header">
           <div className="settings-profile-avatar-wrap">
             <button
@@ -139,9 +139,9 @@ export default function AccountSection() {
         {avatarError && <div className="settings-inline-error">{avatarError}</div>}
       </section>
 
-      <SettingsCard icon={KeyRound} title="Sign-in" description="How you get into Journey.">
+      <SettingsCard icon={KeyRound} id="sign-in-card" title="Sign-in" description="How you get into Journey.">
         {passwordNotice && <div className="settings-connection-status success">{passwordNotice}</div>}
-        <div className="settings-row">
+        <div id="password-row" className="settings-row">
           <div className="settings-item-copy">
             <span className="settings-item-title">Password</span>
             <span className="settings-item-detail">Changing it signs out your other browsers. Paired devices keep working.</span>
@@ -154,7 +154,7 @@ export default function AccountSection() {
             Change password
           </button>
         </div>
-        <div className="settings-row">
+        <div id="sign-out-row" className="settings-row">
           <div className="settings-item-copy">
             <span className="settings-item-title">Sign out</span>
             <span className="settings-item-detail">Sign out of Journey in this browser.</span>
@@ -165,7 +165,7 @@ export default function AccountSection() {
         </div>
       </SettingsCard>
 
-      <SettingsCard icon={TriangleAlert} title="Danger zone" tone="danger">
+      <SettingsCard icon={TriangleAlert} id="danger-zone-card" title="Danger zone" tone="danger">
         <div className="settings-row">
           <div className="settings-item-copy">
             <span className="settings-item-title">Delete account</span>

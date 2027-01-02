@@ -36,6 +36,7 @@ export default function JourneysSection() {
     <>
       <SettingsCard
         icon={Sparkles}
+        id="predictive-naming-card"
         title="Predictive naming"
         description="Saved to your account."
         status={loaded ? { label: enabled ? 'On' : 'Off', on: enabled } : null}

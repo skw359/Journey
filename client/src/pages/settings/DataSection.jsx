@@ -28,7 +28,7 @@ export default function DataSection() {
 
   return (
     <>
-      <SettingsCard icon={PieChart} title="Your usage" description="How much space your journeys and photos take on the server.">
+      <SettingsCard icon={PieChart} id="usage-card" title="Your usage" description="How much space your journeys and photos take on the server.">
         {storageError && <div className="settings-inline-error">{storageError}</div>}
         {!storage && !storageError && (
           <p className="settings-item-detail settings-storage-loading">Measuring storage...</p>
@@ -69,7 +69,7 @@ export default function DataSection() {
 
       <OriginalsCard />
 
-      <SettingsCard icon={Download} title="Export">
+      <SettingsCard icon={Download} id="export-card" title="Export">
         <div className="settings-row">
           <div className="settings-item-copy">
             <span className="settings-item-title">Download your journeys</span>
@@ -84,7 +84,7 @@ export default function DataSection() {
         </div>
       </SettingsCard>
 
-      <SettingsCard icon={Gauge} title="Performance" description="Saved in this browser.">
+      <SettingsCard icon={Gauge} id="performance-card" title="Performance" description="Saved in this browser.">
         <ToggleRow
           id="preload-toggle"
           title="Preload journey data"

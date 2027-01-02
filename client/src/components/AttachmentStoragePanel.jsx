@@ -255,7 +255,7 @@ export default function AttachmentStoragePanel({ onChanged }) {
   const shortOfSpace = plan && plan.freeBytes < plan.neededBytes;
 
   return (
-    <SettingsCard icon={HardDrive} title="Attachment storage" description="Where the server keeps your photos and videos.">
+    <SettingsCard icon={HardDrive} id="attachment-storage-card" title="Attachment storage" description="Where the server keeps your photos and videos.">
 
       {loadError && <div className="settings-inline-error">{loadError}</div>}
       {!status && !loadError && (

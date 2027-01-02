@@ -73,6 +73,7 @@ export default function MarcoCard() {
   return (
     <SettingsCard
       icon={Sparkles}
+      id="marco-card"
       title="Journey AI"
       description="Ask Marco natural-language questions about your travels, answered from your own journey data by a local LLM on your Ollama server. Nothing leaves your network."
       status={loaded ? { label: savedEnabled ? 'On' : 'Off', on: savedEnabled } : null}

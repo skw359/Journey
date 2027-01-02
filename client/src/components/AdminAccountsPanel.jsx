@@ -81,6 +81,7 @@ export default function AdminAccountsPanel() {
     <>
       <SettingsCard
         icon={UserPlus}
+        id="invites-card"
         title="Invites"
         description="New accounts need an invite link. Each link works once and expires; it is shown only when it's created."
         status={pendingInvites > 0 ? { label: `${pendingInvites} waiting`, on: true } : null}
@@ -150,6 +151,7 @@ export default function AdminAccountsPanel() {
 
       <SettingsCard
         icon={Users}
+        id="accounts-card"
         title="Accounts"
         description="Everyone who can sign in to this server."
         status={users.length > 0 ? { label: `${users.length} ${users.length === 1 ? 'account' : 'accounts'}`, on: true } : null}

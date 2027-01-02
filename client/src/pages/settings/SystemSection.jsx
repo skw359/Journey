@@ -25,6 +25,7 @@ export default function SystemSection() {
   return (
     <SettingsCard
       icon={Database}
+      id="database-card"
       title="Database"
       description="Journey uses the PostgreSQL database in DATABASE_URL in the server's .env file. To move it, change that setting and restart the server."
       status={db?.version ? { label: `PostgreSQL ${db.version}`, on: true } : null}

@@ -46,6 +46,7 @@ export default function OriginalsCard() {
   return (
     <SettingsCard
       icon={FileArchive}
+      id="originals-card"
       title="Original quality"
       description="Saved to your account. Applies to new uploads; originals take extra space."
     >

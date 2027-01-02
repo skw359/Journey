@@ -51,6 +51,7 @@ export default function DevicesSection() {
     <>
       <SettingsCard
         icon={QrCode}
+        id="pair-device-card"
         title="Pair a device"
         description="Connect your iPhone to this server so it can upload journeys."
       >
@@ -66,6 +67,7 @@ export default function DevicesSection() {
 
       <SettingsCard
         icon={Smartphone}
+        id="paired-devices-card"
         title="Paired devices"
         description="Revoking a device stops it from uploading until it's paired again."
         status={devices ? { label: `${devices.length} paired`, on: devices.length > 0 } : null}

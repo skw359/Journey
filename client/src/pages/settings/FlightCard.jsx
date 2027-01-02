@@ -57,6 +57,7 @@ export default function FlightCard() {
   return (
     <SettingsCard
       icon={Plane}
+      id="flight-card"
       title="Flight import"
       description="FlightAware AeroAPI provides real flight tracks. Without a key, imported flights use estimated great-circle routes."
       status={loaded ? { label: keyStored ? 'Key saved' : 'Estimated routes', on: keyStored } : null}

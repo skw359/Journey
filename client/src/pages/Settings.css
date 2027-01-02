@@ -21,6 +21,99 @@
   flex-direction: column;
 }
 
+.settings-search {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.settings-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.settings-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 36px;
+  border: 1px solid var(--bg-tertiary);
+  border-radius: 10px;
+  box-sizing: border-box;
+  appearance: none;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.settings-search-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.settings-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.settings-search-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 20%, transparent);
+}
+
+.settings-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  transform: translateY(-50%);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.settings-search-clear:hover {
+  color: var(--text-primary);
+}
+
+.settings-search-results {
+  max-height: calc(100dvh - var(--header-height) - 132px);
+  overflow-y: auto;
+}
+
+.settings-search-status {
+  padding: 4px 12px 8px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.settings-search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-search-context {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.settings-section :is(.settings-item, .settings-row, .settings-form-group, .settings-panel) {
+  scroll-margin: 24px;
+}
+
 .settings-nav-profile {
   display: flex;
   align-items: center;
@@ -130,6 +223,7 @@
 
 .settings-nav-link:focus-visible,
 .settings-nav-profile:focus-visible,
+.settings-search-clear:focus-visible,
 .settings-back:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
@@ -1148,6 +1242,20 @@ select.settings-input {
 
   .settings-nav {
     position: static;
+  }
+
+  .settings-search {
+    margin-bottom: 16px;
+  }
+
+  .settings-search-input {
+    height: 44px;
+    border-radius: 12px;
+    font-size: 1rem;
+  }
+
+  .settings-search-results {
+    max-height: none;
   }
 
   .settings-nav-profile,
